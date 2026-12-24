@@ -117,13 +117,15 @@ for(let i=0;i<8;i++){
  let cmd='serve:'+q.id+':'+q.step;shop(cmd);const balance=s.coin;shop(cmd);assert.equal(balance,s.coin)
 }
 assert.equal(q.correct,8);assert.equal(s.star,3);assert.equal(s.heroes.mugi.energy,84)
-s=start();m.assign(s,'fish','mugi')
+s=start();assert(m.lakeAction(s,'lake:pick:mugi').ok)
 for(let j=0;j<40;j++){
- const meta={gear:{id:0,wild:false},combo:1,perfect:false,boost:0}
- const id=m.fishChoice(s,meta,()=>0)
- assert(m.landFish(s,id+20,meta,()=>0));wait(s,10);s=reload(s)
+ const {cast}=m.startCast(s,()=>0)
+ t=cast.bite+Math.round(1000*cast.center/cast.speed)
+ assert(m.reel(s,()=>0).ok)
+ if(s.lake.visit)assert(m.lakeAction(s,'lake:visit:0').ok)
+ wait(s,10);s=reload(s)
 }
-assert(s.record[25]>=1);assert.equal(s.counts.fish,40)
+assert(s.record[25]>=1);assert.equal(s.counts.fish,48);assert.equal(s.lake.best,40)
 s=start();s.lv=10;s.up[2]=3;s.town[1]=5;s.coin=100000
 m.assign(s,'market','mugi')
 for(let slot=0;slot<96;slot++){
@@ -151,4 +153,4 @@ for(const state of [start(),s]){
  }
  reload(state)
 }
-console.log('PASS: 16 starters, 8 jobs, migration, field timers, gifts, 42 batches, 15 projects, 3 routes, 8 sales, 40 catches, 96 market periods and '+checks+' views')
+console.log('PASS: 16 starters, 8 jobs, migration, field timers, gifts, 42 batches, 15 projects, 3 routes, 8 sales, 40 landed casts (48 fish), 96 market periods and '+checks+' views')

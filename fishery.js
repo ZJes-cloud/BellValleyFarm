@@ -1,8 +1,7 @@
-import {work,team,perk,theme,effects} from './crew.js'
-// 涟漪池塘 · 鱼饵、垂钓和鱼谱。素材编号沿用集市和风车工坊的稳定 ID。
-import {items,fish} from './catalog.js'
-import {stock,enough,consume,materialCost,exp,calendar,count,buff} from './logic.js'
-import {price} from './exchange.js'
+import {work,team,perk,jobs,assign,jobOf,hero,settle,hungry,fishBudget,startLine,stopLine} from './crew.js'
+// 风铃钓场 · 鱼饵、垂钓和鱼谱。素材编号沿用集市和风车工坊的稳定 ID。
+import {items,fish,pals,meals} from './catalog.js'
+import {pantry,feed,stock,enough,consume,materialCost,exp,calendar,count,buff} from './logic.js'
 
 const FULL=6, REFILL=600000, PULL=18, LIMIT=9999
 const baits=[
@@ -30,15 +29,41 @@ const img=k=>'<img alt="" src="'+window.ART[k]+'">'
 const pic=id=>img(items[id].img)
 const button=(a,label,cls='',disabled=false)=>'<button type="button" data-a="'+a+'" class="act '+cls+'"'+(disabled?' disabled':'')+'>'+label+'</button>'
 
+const gear=[
+ {name:'素竹竿',desc:'轻装上阵，不消耗渔具。',cost:0},
+ {name:'风铃漂',desc:'游标减速 30%，留出更多判断时间。',cost:4},
+ {name:'并蒂网',desc:'成功时额外带回一条同种鱼，连钓奖励不叠加。',cost:12},
+ {name:'软梢钩',desc:'咬钩后多等 4 秒，收线区额外加宽 6 个百分点。',cost:6}
+]
+const spots=['荷香浅湾','水车急滩']
+const strokes=[['力度','轻挑','稳提','重扬'],['竿向','直提','侧引'],['收线','慢收','快收']]
+const clues=[
+ ['竿尖点了点水','竿身弯成月牙','竿梢猛地一沉'],
+ ['浮漂直直沉下','浮漂斜着滑开'],
+ ['水纹一圈圈散开','鱼尾拍出一串急浪']
+]
+const profiles=[[0,0,0],[1,1,0],[1,0,1],[0,1,1],[2,0,0],[2,1,1]]
+const active=new WeakMap()
+const extraLake=()=>({angler:'',spot:0,shells:0,kit:[2,1,1],tool:0,visit:null,tips:true})
 export function freshLake(){
- return {selected:0,wild:FULL,next:0,boxes:[0,0,0,0],basis:[0,0,0,0],pull:0,streak:0,best:0,lengths:[0,0,0,0,0,0],rare:0,legend:0,paid:0,album:false}
+ return {selected:0,wild:FULL,next:0,boxes:[0,0,0,0],basis:[0,0,0,0],pull:0,streak:0,best:0,lengths:[0,0,0,0,0,0],rare:0,legend:0,paid:0,album:false,...extraLake()}
 }
 export function checkLake(a){
- if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).length!==Object.keys(freshLake()).length)return false
+ if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!Object.hasOwn(freshLake(),k)))return false
  if(!int(a.selected,4)||!int(a.wild,FULL)||!int(a.next,1e14)||(a.wild===FULL)!==(a.next===0))return false
  if(!vec(a.boxes,4,x=>int(x,LIMIT))||!vec(a.basis,4,x=>Number.isFinite(x)&&x>=0&&x<=1e10)||a.selected>0&&!a.boxes[a.selected-1])return false
  if(!int(a.pull,PULL-1)||!int(a.best)||!int(a.streak,a.best)||!vec(a.lengths,6,x=>int(x,830)))return false
- return int(a.rare,11)&&int(a.legend,39)&&int(a.paid,levels.length-1)&&typeof a.album==='boolean'
+ if(!int(a.rare,11)||!int(a.legend,39)||!int(a.paid,levels.length-1)||typeof a.album!=='boolean')return false
+ if(Object.keys(extraLake()).every(k=>!Object.hasOwn(a,k)))return true
+ const e=a.visit
+ return typeof a.angler==='string'&&(!a.angler||pals.some(p=>p.id===a.angler))&&int(a.spot,1)&&int(a.shells)&&
+  vec(a.kit,3,x=>int(x,LIMIT))&&int(a.tool,3)&&(!a.tool||a.kit[a.tool-1]>0)&&typeof a.tips==='boolean'&&
+  (e===null||e&&Object.keys(e).length===2&&int(e.type,2)&&int(e.fish,5))
+}
+export function restoreLake(s){
+ s.lake={...extraLake(),...s.lake}
+ const id=s.lake.angler
+ if(id&&(!s.owned[id]||jobOf(s,id)||s.heroes[id]?.shifts.some(w=>w.job!=='angler')))throw Error('钓手与排班冲突，请检查存档')
 }
 // Lazily resolve resting time. Looking at the panel never spends or resets a charge.
 function reserve(l,at=Date.now()){
@@ -48,18 +73,18 @@ function reserve(l,at=Date.now()){
 }
 const pad=t=>String(t).padStart(2,'0')
 function supply(s){
- const l=s.lake,b=l.selected,{wild,next}=reserve(l),seconds=Math.ceil((next-Date.now())/1000)
+ const l=s.lake,b=l.selected,{wild,next}=reserve(l)
  if(b)return baits[b].name+' × '+l.boxes[b-1]
- return (wild?'天然饵 '+wild+'/'+FULL:'守钓 '+l.pull+'/'+PULL)+(next?' · '+Math.floor(seconds/60)+':'+pad(seconds%60):'')
+ return (wild?'天然饵 '+wild+'/'+FULL:'空钩守钓')+(next?' · '+clock(next-Date.now()):'')
 }
-function equipment(s) {
- const l=s.lake,id=l.selected,wild=!id&&!reserve(l).wild,d=calendar(s)
- return {id,wild,weather:d.sky,night:d.night,pull:l.pull,zone:tier(s)*.01,gold:pier(s)*.012,wait:wild?6.15:.94}
+function clock(ms){
+ const t=Math.max(0,Math.ceil(ms/1000))
+ return Math.floor(t/60)+':'+pad(t%60)
 }
-function spend(s,id){
+function spend(s,id,now){
  const l=s.lake
  if(!id){
-  const now=Date.now(),r=reserve(l,now)
+  const r=reserve(l,now)
   l.wild=Math.max(0,r.wild-1); l.next=r.next||now+REFILL
   return 0
  }
@@ -67,54 +92,165 @@ function spend(s,id){
  if(--l.boxes[i]===0){l.basis[i]=0;l.selected=0}
  return cost
 }
-// Only a landed fish uses bait. A free cast winds in the same line in several steps.
-// The 12th/40th rules count landed, baited fish, never menu actions or missed bites.
-export function fishChoice(s,{perfect,combo,boost,gear},random=Math.random){
- const l=s.lake
- if(gear.wild){
-  if(l.pull+(perfect?3:2)<PULL)return -1
-  return random()<.6?0:1
- }
+function species(s,bait,wild,combo,staff,rand){
+ const l=s.lake,d=calendar(s)
+ if(wild)return rand()<.6?0:1
  if(l.legend>=39)return 5
- const rates=baits[gear.id].rates.map((weight,i)=>{
+ const boost=d.night?5:({sun:2,wind:3,rain:4})[d.sky]
+ const bonus=perk(s,'fish',0,staff)/100
+ const rates=baits[bait].rates.map((w,i)=>{
   if(l.rare>=11&&i<4)return 0
   const chain=i>=2?1+Math.min(5,combo)*.075:1
-  const focus=perfect?[.81,.81,1.2,1.2,1.85,2.6][i]:1
-  return weight*(i>=4?1+perk(s,"fish")/100:1)*(i===boost?1.8:1)*(i>=4?1+.1*pier(s):1)*chain*focus*(s.record[i+20]?1:1.2)
+  const spot=l.spot?[.8,.9,.95,1.4,1.5,1.5][i]:[1,1,1.35,1,1,1][i]
+  return w*spot*(i===boost?1.8:1)*(i>=4?(1+bonus)*(1+.1*pier(s)):1)*chain*(s.record[i+20]?1:1.2)
  })
- let spin=random()*rates.reduce((a,b)=>a+b,0)
+ let spin=rand()*rates.reduce((a,b)=>a+b,0)
  for(let i=0;i<rates.length;i++)if((spin-=rates[i])<0)return i
  return 5
 }
-export function landFish(s,id,{perfect,combo,gear},random=Math.random){
- const i=id-20,l=s.lake
- if(!int(i,5)||!int(gear.id,4)||gear.id!==l.selected)return null
- if(gear.wild){
-  if(i>1||l.pull+(perfect?3:2)<PULL)return null
- }else if(gear.id?!l.boxes[gear.id-1]:!reserve(l).wild)return null
- const cost=gear.wild?0:spend(s,gear.id)
- work(s,'fish');stock(s,id,1,cost,'fish')
- if(gear.wild)l.pull=0
- else {
-  l.rare=id>=24?0:l.rare+1
-  l.legend=id===25?0:l.legend+1
+export function startCast(s,rand=Math.random,now=Date.now()){
+ const l=s.lake,id=l.angler
+ if(active.has(s))return no('已经有一根鱼线在水里了')
+ if(l.visit)return no('先看看岸边的奇遇吧')
+ if(!id||!s.owned[id]||jobOf(s,id))return no('请先选择一位空闲的钓手')
+ const h=hero(s,id);settle(h,now)
+ if(hungry(h))return no('钓手饿了，请先喂养到 20 点饱食度')
+ const bait=l.selected,tool=l.tool,combo=l.streak,wild=!bait&&!reserve(l,now).wild
+ if(bait&&!l.boxes[bait-1]||tool&&!l.kit[tool-1])return no('请重新选择鱼饵或渔具')
+ // A saved, partly wound empty line shortens the next wait once.
+ const wait=Math.round(wild?36000-1600*l.pull+rand()*5000:5400+rand()*2100)
+ const line=startLine(s,wait+2000,wait+10500+(tool===3?4000:0),now)
+ if(!line)return no(h.full<21?'饱食度撑不到咬钩，先喂养吧':'体力不够下一竿了，请休息或换人')
+ const staff=team(s,'fish'),i=species(s,bait,wild,combo,staff,rand),aim=[...profiles[i]]
+ if(rand()<.28)aim[1]^=1
+ if(rand()<.24)aim[2]^=1
+ const cost=wild?0:spend(s,bait,now)
+ if(wild)l.pull=0
+ if(tool&&!--l.kit[tool-1])l.tool=0
+ l.streak=0
+ const cast={line,staff,i,aim,bait,tool,cost,combo,wild,pick:[-1,-1,-1],
+  bite:now+wait,signals:[now+wait-4400,now+wait-2850,now+wait-1350],
+  center:.32+rand()*.36,base:.185-.017*i+.01*tier(s)+(tool===3?.06:0)-(l.spot?.024:0),
+  speed:(.53+.066*i)*(tool===1?.7:1)*(l.spot?1.14:1),sign:rand()<.5?1:-1}
+ active.set(s,cast)
+ return {ok:true,cast}
+}
+export function style(s,axis,value){
+ const c=active.get(s)
+ if(!c||!int(axis,2)||!int(value,strokes[axis].length-2))return false
+ c.pick[axis]=value
+ return true
+}
+// A single clock drives the bobber, the current marker and settlement.
+export function gauge(c,now=Date.now()){
+ const elapsed=Math.max(0,now-c.bite),remain=c.line.end-now
+ const progress=Math.min(1,elapsed/(c.line.end-c.bite))
+ const shown=c.signals.filter(t=>now>=t).length
+ const matches=c.pick.filter((v,i)=>i<shown&&v===c.aim[i]).length
+ const width=(c.base+.064*matches)*(1-progress*.47)
+ const sweep=(elapsed*.001*c.speed)%2
+ const x=1-Math.abs(1-sweep)
+ const needle=c.sign===1?x:1-x
+ const offset=Math.abs(needle-c.center)
+ const phase=remain<=0?'expired':now<c.bite?'wait':'bite'
+ const hit=phase==='bite'&&offset<=width/2
+ return {phase,shown,matches,remain,needle,width,hit,perfect:hit&&offset<=width*.16&&matches===3}
+}
+export function cancelCast(s,now=Date.now()){
+ const c=active.get(s)
+ if(!c)return false
+ active.delete(s)
+ stopLine(s,c.line,now)
+ return true
+}
+export function reel(s,rand=Math.random,now=Date.now()){
+ const c=active.get(s)
+ if(!c)return no('请先抛竿')
+ const g=gauge(c,now)
+ if(g.phase==='wait')return no('鱼还在试探，等浮漂沉下再提竿')
+ active.delete(s)
+ const valid=stopLine(s,c.line,now)
+ if(g.phase==='expired')return no('鱼脱钩了，下次早点提竿')
+ if(!valid||!s.owned[c.line.id])return no('钓手已离开栈桥')
+ if(!g.hit)return no('鱼跑了，等游标进青色区域再提竿')
+ const {i,cost,combo,wild,tool}=c,l=s.lake,id=i+20,perfect=g.perfect,oldTier=tier(s)
+ const qty=tool===2||(combo+1)%5===0?2:1
+ stock(s,id,qty,cost/qty,'fish')
+ const workers=work(s,'fish',0,c.staff)
+ if(!wild){
+  l.rare=i>=4?0:l.rare+1
+  l.legend=i===5?0:l.legend+1
  }
- l.streak=combo
- l.best=Math.max(combo,l.best)
- const [a,b]=lengths[i],size=Math.round((a+(b-a)*Math.min(1,random()*.92+(perfect ? .08 : 0)))*10)
+ l.streak=combo+1;l.best=Math.max(l.streak,l.best)
+ const [a,b]=lengths[i],size=Math.round((a+(b-a)*Math.min(1,rand()*.92+(perfect?.08:0)))*10)
  const record=l.lengths[i]>0&&size>l.lengths[i]
  l.lengths[i]=Math.max(size,l.lengths[i])
- count(s,'fish')
+ const shells=perfect?2:1
+ l.shells+=shells
+ if(!s.counts.fish||rand()<.14)l.visit={type:!s.counts.fish?0:Math.floor(rand()*3),fish:i}
+ count(s,'fish',qty)
  if(perfect)count(s,'perfect')
- const xpBase=id===25?5:id===24?3:id>=22?2:1
- exp(s,xpBase)
- const xp=Math.round(xpBase*(1+buff(s,'xp')/100))
- return {cost,size,record,xp}
+ const base=[1,1,2,2,3,5][i]
+ exp(s,base)
+ return {ok:true,i,qty,perfect,size,record,workers,shells,xp:Math.round(base*(1+buff(s,'xp')/100)),promote:tier(s)>oldTier?titles[tier(s)]:''}
 }
-
-export function lakeAction(s,cmd,info={}){
+function visit(s,choice){
+ const l=s.lake,e=l.visit
+ if(!e||!int(choice,1))return no('这场奇遇已经结束了')
+ const id=e.fish+20
+ let note='向岸边挥挥手',n=1
+ if(choice===1){
+  if(!e.type){n=3;note='拾起漂流瓶'}
+  if(e.type===1){n=4+e.fish;note='把'+items[id].name+'送给水獭'}
+  if(e.type===2){n=0;note='帮船娘收网'}
+  if(e.type!==0&&!consume(s,{[id]:1}))return no('背包里没有'+items[id].name+'了，可以选另一项')
+ }else if(!e.type){n=0;note='解开漂流瓶上的绳结'}
+ const tool=choice===1&&e.type===2?2:!choice&&!e.type?1:0
+ if(tool){
+  if(l.kit[tool-1]<LIMIT){l.kit[tool-1]++;note+=' · 获得'+gear[tool].name}
+  else n=gear[tool].cost
+ }
+ l.visit=null;l.shells+=n
+ return ok(note+(n?' · 河贝 +'+n:''))
+}
+export function lakeAction(s,cmd){
  const [prefix,op,arg,qty]=String(cmd).split(':'),l=s.lake,id=Number(arg)
- if(prefix!=='lake')return no('请在池塘里操作')
+ if(prefix!=='lake')return no('请在钓场里操作')
+ if(op==='off'){
+  cancelCast(s)
+  l.angler=''
+  return ok('钓手已下岗')
+ }
+ if(active.has(s))return no('请先收线')
+ if(op==='pick'||op==='staff'){
+  const p=pals.find(v=>v.id===arg)
+  if(!p||!s.owned[arg])return no('伙伴还没有来农场')
+  const h=hero(s,arg);settle(h)
+  const job=jobOf(s,arg)
+  if(op==='staff'&&job==='fish')return assign(s,'fish',arg)?ok('工作人员已下岗'):no('排班已变更')
+  if(job)return no('请先从'+jobs[job][0]+'下岗')
+  if(l.angler===arg)return no('这位伙伴已是钓手，请先卸下钓竿')
+  if(hungry(h)||h.shifts.length)return no(hungry(h)?'先喂饱这位伙伴吧':'伙伴还在工作')
+  if(op==='staff')return assign(s,'fish',arg)?ok('工作人员已上岗'):no('钓场最多两位工作人员')
+  l.angler=arg
+  return {...ok(p.name+'接过了钓竿'),go:''}
+ }
+ if(op==='meal'){
+  const meal=feed(s,arg,Number(qty))
+  return meal?ok('饱食 +'+Math.floor(meal.amount)):no('已吃饱或餐点用完了')
+ }
+ if(op==='visit')return visit(s,id)
+ if(op==='tips'){l.tips=!l.tips;return ok()}
+ if(op==='spot'&&int(id,1)){l.spot=id;return ok()}
+ if(op==='tool'&&int(id,3)){
+  if(id&&!l.kit[id-1])return no('先用河贝换取渔具')
+  l.tool=id;return ok('换上了'+gear[id].name)
+ }
+ if(op==='buy'&&id>0&&int(id,3)){
+  if(l.shells<gear[id].cost||l.kit[id-1]>=LIMIT)return no('河贝不足或渔具箱已满')
+  l.shells-=gear[id].cost;l.kit[id-1]++
+  return ok(gear[id].name+' +1')
+ }
  if(op==='claim'){
   const n=l.paid+1
   if(tier(s)<n)return no('继续垂钓，积累钓技')
@@ -128,7 +264,7 @@ export function lakeAction(s,cmd,info={}){
  const bait=baits[id]
  if(op==='wear'){
   if(id&&!l.boxes[id-1])return no('请先制作'+bait.name)
-  l.selected=id;return ok(id?'换上了'+bait.name:'已切换自然垂钓')
+  l.selected=id;return ok(id?'换上了'+bait.name:'换上了天然饵')
  }
  if(op!=='mix'||!id)return no('请选择配方')
  const n=Number(qty||1),ix=id-1
@@ -155,10 +291,10 @@ function baitPanel(s){
   const make=i?button('lake:mix:'+i+':1','做 '+v.n+' 份','tiny',!ready(1))+(ready(5)?button('lake:mix:'+i+':5','做 '+v.n*5+' 份','tiny mild'):''):''
   return '<article class="paper lf-recipe '+(on?'lf-on':'')+'">'+img(v.icon)+'<div><strong>'+v.name+' <small>× '+stash+'</small></strong><p>'+v.desc+'</p><div class="lf-list">'+inputs+basis+'</div><div class="lf-list">'+make+wear+'</div></div></article>'
  }).join('')
- return '<p class="hint lead">做好的鱼饵会自动装上。钓到鱼才消耗 1 份，用完切回天然饵。</p><div class="lf-column">'+sections+'</div>'+rules()
+ return '<p class="hint lead">做好的鱼饵会自动装上。每次抛竿消耗 1 份，用完切回天然饵。</p><div class="lf-column">'+sections+'</div>'+rules()
 }
 function rules(){
- return '<details class="paper lf-help"><summary>鱼饵用完了怎么办？</summary><p>天然饵会自行补充，最多存 6 份。空钩也能在浅水区守钓。每次等约 6 秒咬钩，绿区收 2 格线，金区收 3 格线，满 18 格可带走银鳞鱼或金尾鲤。失手或离开都会保留收线进度。</p><p>带饵时，最多 12 条遇见一条珍稀或传说鱼，最多 40 条遇见星河斗鱼。守钓不推进这两项，也不会清空进度。</p></details>'
+ return '<details class="paper lf-help"><summary>守钓、珍稀鱼和连钓奖励</summary><p>天然饵每 10 分钟补一份，最多 6 份。用完可空钩守钓，约 36 至 41 秒后银鳞鱼或金尾鲤会咬钩。抛竿就消耗鱼饵和渔具，收线或跑鱼也会中断连钓。</p><p>每成功带饵钓起 12 竿，至少有一竿是珍稀或传说。每 40 竿至少一条星河斗鱼。双鱼只算一竿，守钓和脱钩不推进也不清空进度。每连钓 5 竿可多收一条同种鱼，与并蒂网不叠加。</p></details>'
 }
 function journal(s){
  const l=s.lake,t=tier(s),n=score(s),next=levels[t+1],todo=l.paid<t
@@ -168,71 +304,99 @@ function journal(s){
   const lnk=button('market:'+v.id,'集市','tiny mild')
   const use=[26,27,28,0,31,-1][i]
   const go=use<0?'':button(use?'mill:fish':'fish:bait',use?'工坊':'制饵','tiny')
-  return '<article class="paper lf-entry '+(caught?'':'lf-faded')+'">'+pic(v.id)+'<b>'+v.name+'</b><span>'+chances[i]+'</span><p>'+uses[i]+'</p><small>背包 '+quantity+' · 钓获 '+caught+'</small><small>最长 '+(size?(size/10).toFixed(1)+' cm':'尚无纪录')+'</small><div class="lf-list">'+lnk+go+'</div></article>'
+  return '<article class="paper lf-entry '+(caught?'':'lf-faded')+'">'+pic(v.id)+'<b>'+v.name+'</b><span>'+chances[i]+'</span><p>'+uses[i]+'</p><small>背包 '+quantity+' · 钓获 '+caught+'</small><small>最长 '+(size?(size/10).toFixed(1)+' 厘米':'尚无纪录')+'</small><div class="lf-list">'+lnk+go+'</div></article>'
  }).join('')
  const finish=button('lake:album',l.album?'已集齐':'集齐领 4 心星','tiny gold',l.album||!hasSet(s))
  const reward=todo?button('lake:claim','领 '+loot[l.paid+1]+' 心星','tiny gold'):''
- return '<section class="paper lf-summary"><div class="between"><b>钓技 Lv.'+(t+1)+' · '+titles[t]+'</b>'+reward+'</div><div class="bar"><i style="width:'+xp+'%"></i></div><small>钓技 '+n+(next?' / '+next:' · 满级')+'　累计 '+(s.counts.fish||0)+' 条 · 完美 '+(s.counts.perfect||0)+' 次 · 最高连钓 '+l.best+'</small><p>每钓到一条，钓技 +1。完美提竿再 +1，珍稀和传说再 +2。每升一级，绿区宽 1 个百分点。</p></section><div class="between lf-title"><b>鱼谱 '+fish.filter(v=>s.record[v.id]).length+' / 6</b>'+finish+'</div><div class="lf-cards">'+f+'</div>'+rules()
+ return '<section class="paper lf-summary"><div class="between"><b>钓技 '+(t+1)+' 阶 · '+titles[t]+'</b>'+reward+'</div><div class="bar"><i style="width:'+xp+'%"></i></div><small>钓技 '+n+(next?' / '+next:' · 满级')+'　累计 '+(s.counts.fish||0)+' 条 · 完美 '+(s.counts.perfect||0)+' 次 · 最高连钓 '+l.best+'</small><p>每钓到一条，钓技 +1。完美提竿再 +1，珍稀和传说再 +2。每升一级，起始收线区宽 1 个百分点。</p><small>带饵再上鱼至多 '+(12-l.rare)+' 竿遇珍稀或传说，至多 '+(40-l.legend)+' 竿遇星河斗鱼。</small></section><div class="between lf-title"><b>鱼谱 '+fish.filter(v=>s.record[v.id]).length+' / 6</b>'+finish+'</div><div class="lf-cards">'+f+'</div>'+rules()
+}
+
+function slots(s){
+ const l=s.lake
+ return `<div class="dock-team">${[l.angler,...[0,1].map(i=>s.teams.fish[i])].map((id,i)=>{
+  const p=pals.find(x=>x.id===id),h=p&&hero(s,id)
+  if(h)settle(h)
+  const status=i?(p?(team(s,'fish').includes(id)?'在岗':'休息中'):'可空缺'):(p?'体力 '+h.energy.toFixed(1):'必选')
+  return `<button type="button" data-a="fish:${i?'staff':'pick'}" class="dock-seat ${i?'':'captain'}">
+   ${p?img(p.img):'<i>＋</i>'}<span><small>${i?'员工 '+i:'钓手'} · <em ${i?'':'id="rod-energy"'}>${status}</em></small>
+   <b>${p?.name||(i?'安排工作':'选择钓手')}</b></span></button>`
+ }).join('')}</div>`
+}
+function selectPal(s,staff){
+ const id=s.lake.angler
+ const owned=pals.filter(p=>s.owned[p.id])
+ const list=owned.map(p=>{
+  const h=hero(s,p.id),j=jobOf(s,p.id),rod=p.id===id,on=j==='fish'
+  settle(h)
+  const fed=!hungry(h)
+  const title=rod?'钓手':j?jobs[j][0]+(on?'员工':'在岗'):'待命'
+  const off=rod?'lake:off':on?'lake:staff:'+p.id:''
+  const cmd=off||'lake:'+(staff?'staff:':'pick:')+p.id
+  const label=off?(rod?'卸下钓竿':'员工下岗'):j?'须先下岗':staff?'员工上岗':'接过钓竿'
+  const tray=pantry(s,h).map(k=>button('lake:meal:'+p.id+':'+k,pic(k)+items[k].name+' +'+Math.floor(Math.min(meals[k],100-h.full)),'tiny mild')).join('')
+  const menu=h.full>99?'<small>已吃饱</small>':`<details class="dock-meal"><summary>喂养</summary><div class="lf-list">${tray||button('mill:meal','去工坊做餐点','tiny mild')}</div></details>`
+  const disabled=!off&&(j||!fed||staff&&s.teams.fish.length===2)
+  return `<article class="paper dock-partner">${img(p.img)}<div><b>${p.name}</b><small>${title} · 体力 ${h.energy.toFixed(1)} · 饱食 ${(h.full>99?100:Math.floor(h.full))}</small>
+   <div class="lf-list">${button(cmd,label,'tiny '+(off?'mild':'gold'),disabled)}${menu}${j&&!on?button('crew:'+j,'原岗位','tiny mild'):''}</div></div></article>`
+ }).join('')
+ return `${slots(s)}<div class="between dock-heading"><b>${staff?'钓场员工 '+s.teams.fish.length+'/2　珍鱼权重 +'+perk(s,'fish')+'%':'选择一位钓手'}</b>${button('fish','回到水边','tiny mild')}</div>
+ <p class="hint lead">${staff?'每次上鱼，在岗员工各花 2 体力，提高珍鱼权重。员工不拿钓竿，空岗也能钓鱼。':'只有钓手抛竿，每 18 秒消耗 1 点体力，100 点可钓 30 分钟。换人前请先从原岗位下岗。'}饱食不足 20 要先喂养。</p><div class="dock-list">${list}</div>`
+}
+function tackle(s){
+ const l=s.lake
+ return `<p class="hint lead">河贝 ${l.shells} 枚　·　钓起一竿得 1 枚，完美提竿得 2 枚。每次抛竿消耗选中的一件渔具。</p><div class="lf-column">
+ ${gear.map((t,i)=>{
+   const on=l.tool===i
+   return `<article class="paper ${on?'lf-on':''}"><div class="between"><b>${t.name}${i?' × '+l.kit[i-1]:''}</b>
+    <div class="lf-list">${i?button('lake:buy:'+i,'换取 · '+t.cost+' 贝','tiny mild',l.shells<t.cost||l.kit[i-1]>=LIMIT):''}${button('lake:tool:'+i,on?'已装上':'装上','tiny gold',on||i&&!l.kit[i-1])}</div></div><p class="hint">${t.desc}</p></article>`
+  }).join('')}</div>`
+}
+function visitView(s){
+ const v=s.lake.visit
+ if(!v)return ''
+ const name=fish[v.fish].name
+ const [note,first,last]=[
+  ['漂流瓶缠着一只风铃，瓶底有贝壳在闪光。','解下风铃漂','取 3 河贝'],
+  ['小水獭捧着河贝，眼巴巴望着你的鱼篓。','挥手得 1 贝',name+' 换 '+(4+v.fish)+' 贝'],
+  ['船娘想换条鱼做晚饭，愿意送你一张网。','挥手得 1 贝',name+' 换并蒂网']
+ ][v.type]
+ return `<section class="dock-visit paper"><b>岸边奇遇</b><span>${note}</span><div>${button('lake:visit:0',first,'tiny mild')}${button('lake:visit:1',last,'tiny gold',v.type&&!s.bag[v.fish+20])}</div></section>`
+}
+function guide(s){
+ return `<article class="paper lf-help"><b>第一竿怎么钓</b>
+ <p>选一位空闲伙伴接过钓竿，按「抛竿」。留意竿尖、浮漂和水纹，按鱼讯调整三种手法。每猜对一项，青色区域就会变宽。开着提示时，推荐手法会亮起。</p>
+ <p>等鱼咬钩，游标进入青色区域就按「提竿」或空格。三项全对，再命中金色中心就是完美。时间越久，收线区越窄。</p>
+ ${strokes.map(([label,...choices],i)=>`<p><b>${label}</b>　${choices.map((v,j)=>clues[i][j]+'用'+v).join('，')}</p>`).join('')}
+ <p>荷香浅湾的水流平缓，桃花鳟常来。水车急滩起竿更难，青团鲀、云纹锦鲤与星河斗鱼更活跃。天气和时段也会改变鱼群，详情见鱼谱。</p>
+ <p>钓手每 18 秒消耗 1 体力，100 体力可钓 30 分钟。收线、切页、退到后台都会停止本竿。员工有余力时每次上鱼各用 2 体力。饱食不足 20 请先喂养。休息 6 小时体力从零回满。</p>
+ <div class="lf-list">${button('lake:tips',s.lake.tips?'关闭手法提示':'开启手法提示','tiny mild')}${button('fish','去钓鱼','tiny gold')}</div></article>`+rules()
 }
 function tabs(s,key){
  const claim=s.lake.paid<tier(s)||(!s.lake.album&&hasSet(s))
- return [['','垂钓'],['bait','鱼饵盒'],['log','钓鱼手记']].map(([id,label])=>'<button type="button" class="tab '+(key===id?'current':'')+'" data-a="fish'+(id?':'+id:'')+'">'+label+(id==='log'&&claim?'<i class="lf-alert"></i>':'')+'</button>').join('')
+ return [['','垂钓'],['staff','排班'],['bait','鱼饵'],['kit','渔具'],['log','鱼谱'],['guide','指南']].map(([id,label])=>`<button type="button" class="tab ${(key==='pick'?'staff':key)===id?'current':''}" data-a="fish${id?':'+id:''}">${label}${id==='log'&&claim?'<i class="lf-alert"></i>':''}</button>`).join('')
 }
-function status(s){
+function shore(s){
  const l=s.lake
- return '<button type="button" data-a="fish:bait">'+img(baits[l.selected].icon)+'<b>'+supply(s)+'</b> ›</button><span>钓技 Lv.'+(tier(s)+1)+'</span><span>带饵最多 '+(12-l.rare)+' 条遇珍稀</span>'
+ const time=l.angler?clock(fishBudget(hero(s,l.angler))):'—'
+ return `${slots(s)}
+ <div class="dock-stage">
+  <div id="river"></div>
+  <div class="dock-spots">${spots.map((n,i)=>`<button data-a="lake:spot:${i}" aria-pressed="${i===l.spot}">${n}</button>`).join('')}</div>
+  <div class="dock-clock">可钓 <b id="rod-time">${time}</b></div>
+  <div id="dock-score" hidden></div>
+  <div id="dock-meter" hidden><div><i></i><b></b></div></div>
+ </div>
+ <div class="dock-strip">
+  <button data-a="fish:bait">${img(baits[l.selected].icon)}<b id="dock-supply">${supply(s)}</b> ›</button>
+  <button data-a="fish:kit">${gear[l.tool].name}${l.tool?' × '+l.kit[l.tool-1]:''} ›</button>
+  <span id="dock-stat">${l.streak} 连钓 · ${l.shells} 贝</span>
+ </div>
+ <div id="dock-console">${visitView(s)}</div>`
 }
-export function fisheryView(s,key='',info={}){
- if(key!=='bait'&&key!=='log')key=''
- const contents=key==='bait'?baitPanel(s):key==='log'?journal(s):'<div id="lf-status">'+status(s)+'</div><div id="fish"></div><div id="lf-foot"></div>'
- return '<div class="lake-v2"><div class="lf-tabs">'+tabs(s,key)+'</div>'+contents+'</div>'
+function fisheryView(s,key=''){
+ const main=['','pick','staff'].includes(key)
+ const part=key==='pick'||key==='staff'?selectPal(s,key==='staff'):key==='bait'?baitPanel(s):key==='kit'?tackle(s):key==='log'?journal(s):key==='guide'?guide(s):shore(s)
+ return `<div class="lake-v2"><div class="lf-tabs">${tabs(s,key)}</div>${main&&key?'<div class="dock-stage compact"><div id="river"></div></div>':''}${part}</div>`
 }
-function controls(s,sel=-1){
- const f=fish[sel],id=f?.id
- if(!f)return '<span>码头 Lv.'+pier(s)+'　·　距传说鱼最多 '+(40-s.lake.legend)+' 条带饵鱼获</span>'
- const link=button('market:'+id,countOf(s,id)?'去出售':'看行情','tiny mild')
- return '<span>背包 '+countOf(s,id)+' · 当前卖价 '+price(s,id)+' 金币</span>'+link
-}
-export function mountFish(s,info,{play=()=>{},changed=()=>{},toast=()=>{},show}={}){
- const host=document.getElementById('fish')
- if(!host)return ()=>{}
- const area=host.closest('.lake-v2'),top=area.querySelector('#lf-status'),foot=area.querySelector('#lf-foot'),tab=area.querySelector('.lf-tabs')
- let last='',selected=-1
- function refresh(full=true){
-  const text=supply(s)
-  if(full||text!==last){
-   last=text
-   if(!full){top.querySelector('b').textContent=text;return}
-   top.innerHTML=status(s)
-   foot.innerHTML=controls(s,selected)
-   tab.innerHTML=tabs(s,'')
-  }
- }
- let stamp=0
- const unmount=window.Fishing.mount(host,{
-  art:window.ART.pond,fish:fish.map((a,i)=>({...a,img:window.ART[a.img],caught:s.record[a.id]||0,hint:chances[i]+' · '+uses[i]})),
-  level:s.lv,play,combo:s.lake.streak,
-  gear:()=>equipment(s),
-  status:(key,i)=>{selected=i;refresh()},
-  miss(){s.lake.streak=0;changed();refresh()},
-  choose(meta){
-   const i=fishChoice(s,meta)
-   if(i===-1){s.lake.pull+=meta.perfect?3:2;changed();refresh()}
-   return i
-  },
-  catchFish(id,meta){
-   const old=tier(s),result=landFish(s,id,meta)
-   if(!result)return '请重新抛竿'
-   changed();refresh()
-   if(tier(s)>old)toast('钓技提升 · '+titles[tier(s)]+'，手记可领奖',13)
-   const size=(result.size/10).toFixed(1)
-   return {title:items[id].name+' · '+size+' cm',note:'背包 +1 · 经验 +'+result.xp+(result.record?' · 个人新纪录':'')}
-  }
- })
- const ticker=setInterval(()=>{
-  if(!area.isConnected){clearInterval(ticker);return}
-  const slot=Math.floor(Date.now()/1800000)
-  refresh(slot!==stamp);stamp=slot
- },1000)
- return ()=>{clearInterval(ticker);unmount()}
-}
+
+export {fisheryView,gear,baits,tabs,clock,supply,clues,strokes,visitView}

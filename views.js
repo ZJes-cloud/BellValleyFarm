@@ -94,18 +94,20 @@ function estate(s){
 const effectDesc=(s,key)=>Object.entries(effects).filter(([k,v])=>v[3]===key).map(([k,v])=>v[0]+' +'+perk(s,k,['farm','mill','sail'].includes(key)?3600000:0)+'%').join(' · ')
 const crewStrip=(s,type,info)=>{
  const key=type==='seed'||type==='estate'||type==='whole'?'farm':type
- if(!Object.hasOwn(jobs,key)||type==='stand'&&info.stand?.live)return ''
+ if(type==='fish'||!Object.hasOwn(jobs,key)||type==='stand'&&info.stand?.live)return ''
  return `<div class="staffstrip">${btn('crew:'+key,s.teams[key].map(k=>img(pals.find(p=>p.id===k).img)).join('')+jobs[key][0]+'排班 ›','pairbtn')}<small>${effectDesc(s,key)}${['farm','mill','sail'].includes(key)?'（按 1 小时）':''}</small></div>`
 }
 
 function roster(s,key,info){
  const ids=s.teams[key],ongoing=['farm','mill','sail'].includes(key)
- const idle=pals.filter(p=>s.owned[p.id]&&!jobOf(s,p.id)),picking=!!info.picking
+ const angler=pals.find(p=>p.id===s.lake.angler)
+ const idle=pals.filter(p=>s.owned[p.id]&&!jobOf(s,p.id)&&p!==angler),picking=!!info.picking
  const members=picking?idle:ids.map(id=>pals.find(p=>p.id===id))
- const assigned=Object.values(s.teams).flat().length
+ const assigned=Object.values(s.teams).flat().length+Number(!!angler)
  const title=jobs[key][0]
  return `<div class="gcol">
  <div class="between flow"><b>已上岗 ${assigned} 人　·　待命 ${idle.length} 人</b>${act('goback','返回工作','tiny mild')}</div>
+ ${angler||key==='fish'?`<div class="between flow rod-duty"><span>${angler?img(angler.img)+' 钓手 · '+angler.name:'尚未选钓手'}　<small>钓手单独选，不占员工位</small></span>${angler?act('lake:off','卸下钓竿','tiny mild'):act('fish:pick','选钓手','tiny gold')}</div>`:''}
  <div class="jobnav postlist">${Object.entries(jobs).map(([k,[n]])=>act('crew:'+k,n+' <span>'+s.teams[k].length+'/2</span>','tiny '+(k===key?'gold':'mild'))).join('')}</div>
  <div class="between flow"><b>${picking?'待命伙伴 · 选择加入'+title:title+' · 已上岗 '+ids.length+' 人'}</b>${act('pickstaff:'+key,picking?'返回岗位':ids.length===2?'已满员':!idle.length?'暂无待命伙伴':'＋ 选择伙伴','tiny '+(picking?'mild':'gold'),!picking&&(!idle.length||ids.length===2))}</div>
  ${members.length?`<div class="gxpair">${members.map(p=>{
@@ -114,7 +116,7 @@ function roster(s,key,info){
   ${bar(h.energy/100)}<small>精力 ${h.energy.toFixed(1)}　可用 ${free.toFixed(1)}　${picking?'待命':title}${end?' · 剩 '+rem(end):''}</small>
   ${snackStatus(h,p.id)}<div class="between">${act('tree:'+p.id,'技能树 · '+pts+' 点','tiny mild')}${act('assign:'+key+':'+p.id,picking?'上岗':'下岗','tiny '+(picking?'gold':''),picking&&hungry(h))}</div></div>`
  }).join('')}</div>`:`<div class="paper vacant"><b>${title}暂无伙伴</b><small>${idle.length?'点击「选择伙伴」手动安排上岗。':'如需调岗，请先去原岗位点击「下岗」。'}</small></div>`}
- <div class="paper"><b class="good">${effectDesc(s,key)}</b> ${ongoing?'· 以一小时为例':''}<p class="hint">${jobs[key][2]}消耗每人 ${jobs[key][1]} 精力。${ongoing?'可以随时下岗，精力和持续加成按已工作时间结算，原任务继续。':'仅成功结算扣精力。'} 饱食低于 20 会暂停工作，持续任务还需预留整段工时的饱食。无人上岗也可以经营。</p></div>
+ <div class="paper"><b class="good">${effectDesc(s,key)}</b> ${ongoing?'· 以一小时为例':''}<p class="hint">${key==='fish'?'这里的两位是可选工作人员，钓到鱼每人扣 2 精力。实际钓手在钓场单独选择，每 18 秒消耗 1 精力，不能兼任工作人员。':`${jobs[key][2]}消耗每人 ${jobs[key][1]} 精力。${ongoing?'可以随时下岗，精力和持续加成按已工作时间结算，原任务继续。':'仅成功结算扣精力。'} 饱食低于 20 会暂停工作，持续任务还需预留整段工时的饱食。无人上岗也可以经营。`}</p></div>
  <p class="hint">每人限一个岗位，每岗最多两位。下岗后立即待命，休息 6 小时可从零回满精力。</p></div>`
 }
 
@@ -145,7 +147,7 @@ function present(s,a,meal){
  const full=h.full>99
  const food=Object.keys(meals).map(id=>items[id]).filter(i=>i.level<=s.lv)
  const note=meal?
-  (full?'已经吃饱啦，留到下次吧。':hungry(h)?'肚子咕咕叫，吃到 20 点就能工作和升级。':'空闲每小时消耗 2 点，工作每用 1 精力再消耗 0.24 点。'):
+  (full?'已经吃饱啦，留到下次吧。':hungry(h)?'肚子咕咕叫，吃到 20 点就能工作和升级。':'空闲每小时消耗 2 点，工作每用 1 精力最多再消耗 0.24 点。'):
   (left?`今天还能送 ${left} 次 · 最爱 ${items[a.fav].name}，亲密 +3`:'今天已送满 3 次，明天再来吧。')
  const top=`<div class="caretop">${img(a.img)}<div><b>${a.name} · ${meal?'饱食 '+fullness(h)+'/100':'亲密 '+(s.bond[a.id]||0)+'/24'}</b><p>${note}</p></div>${act('pal:'+a.id,'返回','tiny mild')}</div>`
  const cards=list.map((i,index)=>{
@@ -171,12 +173,13 @@ function growth(s,p,info){
  <div class="row">${img(p.img)}<div class="spread"><div class="between"><b>${theme(p)[0]}　伙伴 Lv.${lv}</b>${act('crew:'+(info.job||'farm'),'去排班','tiny mild')}</div>
  ${bar(lv===12?1:(h.xp-levelXP(lv))/(next-levelXP(lv)))}<small>成长 ${Math.floor(h.xp)} / ${lv===12?'满级':next}　精力 ${h.energy.toFixed(1)} / 100</small></div></div>
  ${snackStatus(h,p.id)}<div class="between flow"><b>技能点 ${pts}　·　星砂 ${s.dust}</b>${training(true,'20 星砂换 1 点','gold')}${training(false,'5 星砂修习 +40','mild')}</div></div>
- <small>工作或修习可提升伙伴等级。从第 2 层起，需学会上一层任一技能。点灰色技能查看原因。</small>
+ <small>伙伴等级和上一层任一技能达标即可解锁。每次进阶花 1 点，额外降低 1% 工作饱食消耗，当前已降低 ${state.savings}%。</small>
  <div class="skillrows">${[0,1,2,3,4].map(r=>`<div><b class="skillTier">${r+1} 层</b>${nodes.slice(r*2,r*2+2).map((x,j)=>{
-  const i=r*2+j,have=h.nodes.includes(i),block=skillBlock(state,i)
-  const hint=block?.hint||'学习 · '+x.points+' 点'
-  const req='伙伴 Lv.'+x.lv+' · '+x.points+' 点'
-  return btn('learn:'+p.id+':'+i,`<strong>${x.name} +${x.value}%</strong><small>${jobs[x.job][0]} · 上限 ${effects[x.key][2]}%</small><span class="skillHint">${lv<x.lv?hint:'Lv.'+x.lv+' · '+hint}</span>`,'node '+(have?'learnt':block?'blocked':'ready'),false,x.name+' +'+x.value+'%，'+req+'，'+(block?.message||'可学习'))
+  const i=r*2+j,block=skillBlock(state,i)
+  const hint=block?.hint||(x.rank?'升级':'学习')+' · '+x.cost+' 点'
+  const req='伙伴 Lv.'+x.lv+' · '+x.cost+' 点'
+  const effect=x.rank?'+'+x.current+'%'+(x.rank<3?' → +'+x.next+'%':''):'+'+x.value+'%'
+  return btn('learn:'+p.id+':'+i,`<strong>${x.name} <em>${x.rank}/3</em></strong><small>${jobs[x.job][0]} · ${effect} · 限 ${effects[x.key][2]}%</small><span class="skillHint">${x.rank||lv<x.lv?hint:'Lv.'+x.lv+' · '+hint}</span>`,'node '+(x.rank===3?'learnt':block?'blocked':x.rank?'advance':'ready'),false,x.name+' '+x.rank+' 级，'+effect+'，'+req+'，'+(block?.message||hint))
  }).join('')}</div>`).join('')}</div></div>`
 }
 
@@ -288,14 +291,15 @@ function panel(s,type,arg,info){
  ['招待来客','心愿单里每天有两张来客委托，交付两份作物。每次回礼包含至少 3 颗心星和金币，换日再来。'],
  ['散步与喂养','同行伙伴和最多两位已结识伙伴每隔 1 至 2 小时换一轮散步。点地图上的伙伴或图鉴，可喂工坊餐点、送礼。饱食不足 20 时无法工作和升级，每位伙伴每天可收三份礼物，本地午夜重置。亲密到 18 后有机会收到绒心莓或月铃梨。'],
  ['给伙伴送礼','盲盒可用心星开启。给伙伴送东西提升亲密，伙伴默认待命，手动上岗后技能生效。每人限一岗，随时可下岗，休息 6 小时回满。盲盒屋可查概率与保底。'],
- ['放松一下','点码头去钓鱼，点房子看统计，点风铃看手记。伙伴休息时也可以工作，作物不会枯萎。破产且无在田作物时，第一块胡萝卜可免费种。'],
+ ['风铃钓场','选一位待命伙伴当钓手，再选钓点和鱼饵。看竿梢判断力度，看漂向选竿法，看水纹选收线速度。白色游标进青色区后提竿，命中金心更好。钓手 100 精力可钓 30 分钟，另可安排两位工作人员。'],
+ ['放松一下','点房子看统计，点风铃看手记。无人排班也能种田，作物不会枯萎。破产且无在田作物时，第一块胡萝卜可免费种。'],
  ['操作与保存','数字 1–7 切换底栏，空格执行批量操作，Esc 退出工具或弹窗。进度自动存在当前浏览器，换设备、更新版本前请先到设置导出存档。']
  ].map(([k,v])=>card(`<h3>${k}</h3><p class="desc">${v}</p>`)).join('')}${act('close','回农场')}</div>`)
  case 'settings':
- return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.1.1　相伴季 · 非官方试玩版</p></div>`)
+ return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.2.0　风铃钓场 · 非官方试玩版</p></div>`)
  case 'confirm':
  return wrap('确认更换存档',5,`<div class="col">${card(info.file?`将导入 ${esc(info.file.name)}，等级 ${info.file.lv}。当前农场进度会被覆盖。`:'重新开始将清空本机当前的农场进度与伙伴收藏。')}<div class="middle">${act('export','先导出','mild')}${act('settings','取消')}${act('replace','确认覆盖','pink')}</div></div>`)
- case 'fish':return wrap('涟漪池塘',13,fisheryView(s,key,info),balance)
+ case 'fish':return wrap('风铃钓场',13,fisheryView(s,key,info),balance)
  }
  return ''
 }

@@ -249,17 +249,17 @@
       {
         "hours": 12,
         "n": 19,
-        "cash": 905,
+        "cash": 913,
         "lv": 9,
         "roster": 5,
-        "best": 3,
+        "best": 4,
         "upgrades": 5,
         "draws": 46
       },
       {
         "hours": 24,
         "n": 29,
-        "cash": 1153,
+        "cash": 1182,
         "lv": 14,
         "roster": 9,
         "best": 5,
@@ -269,7 +269,7 @@
       {
         "hours": 48,
         "n": 47,
-        "cash": 2092,
+        "cash": 2121,
         "lv": 21,
         "roster": 12,
         "best": 5,
@@ -279,7 +279,7 @@
       {
         "hours": 96,
         "n": 82,
-        "cash": 3475,
+        "cash": 3525,
         "lv": 33,
         "roster": 16,
         "best": 5,
@@ -289,7 +289,7 @@
       {
         "hours": 180,
         "n": 141,
-        "cash": 5122,
+        "cash": 5200,
         "lv": 51,
         "roster": 16,
         "best": 5,

@@ -39,7 +39,7 @@ const KEY='bellvalley.farm.harvest.3'
  await blocked('convert:mugi',/还差 20 星砂/)
  await click('learn:mugi:0')
  assert.deepEqual((await state()).heroes.mugi.nodes,[0])
- await blocked('learn:mugi:0',/已学会/)
+ await blocked('learn:mugi:0',/还差 1 个/)
  await blocked('learn:mugi:1',/还差 1 个/)
  await click('close');await click('meet:mugi')
  await click('feed:mugi');await shot('empty');await click('mill:meal')

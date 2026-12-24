@@ -4,7 +4,7 @@ import {meals} from './catalog.js'
 import {levelXP,setup,settle,perk,team,work,hero,validCrew,support} from './crew.js'
 import {items,crops,recipes,pals,skills,series,missions} from './catalog.js'
 import {freshMarket,checkMarket} from './exchange.js'
-import {freshLake,checkLake} from './fishery.js'
+import {freshLake,checkLake,restoreLake} from './fishery.js'
 export {price} from './exchange.js'
 export const KEY='bellvalley.farm.harvest.3'
 export const DAY=21600000
@@ -81,7 +81,7 @@ export function load(raw){
  s.welcomed=a.welcomed!==false
  if(!pals.some(p=>p.id===s.active))s.active=pals.find(p=>s.owned[p.id]>0).id
  }
- setup(s);advance(s)
+ restoreLake(s);setup(s);advance(s)
  if(s.counts.cabin>2)throw Error('船舱数量无效')
  if(!s.orders.length)s.orders=[{who:7,needs:{0:2,1:2}},{who:2,needs:{2:3}},{who:12,needs:{12:1}}]
  for(let o of s.orders)if(!o.coin)Object.assign(o,reward(o.needs))

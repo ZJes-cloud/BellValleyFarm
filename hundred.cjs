@@ -17,9 +17,12 @@ const profiles=[
 function run(cfg,trial){
  seed=70096+trial
  now=Date.UTC(2026,2,1+trial,0,0)
+ const zero=now
  let s=m.load()
  assert(m.startWith(s,'mugi'))
  assert.deepEqual([s.coin,s.fields.length,s.star],[500,6,0])
+ if(cfg.fish)assert(m.lakeAction(s,'lake:pick:mugi').ok)
+ let casts=0,escaped=0,rodTime=0
  let minCash=s.coin,maxPlots=6,missed=0,planted=0,tasks=0,paused=0,mealcost=0,gifts=0,rare=0,guard=0,roams=0,invest=0,marketIncome=0,losses=0,trades=0
  const events=[]
  const amount=i=>s.bag[i]||0
@@ -27,7 +30,7 @@ function run(cfg,trial){
  const output=()=>({
   land:s.fields.length,upgrades:s.counts.improve||0,coin:s.coin,level:s.lv,roster:Object.keys(s.owned).length,
   best:Math.max(...m.pals.filter(p=>s.owned[p.id]).map(p=>m.stats(s,p).lv)),draws:s.counts.draw||0,
-  harvest:s.counts.harvest||0,craft:s.counts.craft||0,fish:s.counts.fish||0,meals:s.counts.feed||0,
+  harvest:s.counts.harvest||0,craft:s.counts.craft||0,casts,escaped,rodMinutes:+(rodTime/60000).toFixed(2),fish:s.counts.fish||0,meals:s.counts.feed||0,
   order:s.counts.order||0,gifts:s.counts.gift||0,returns:s.counts.souvenir||0,
   spent:invest,foodCost:Math.round(mealcost),giftCost:Math.round(gifts),rareSales:rare,trades,losses,
   stoppedPct:tasks?+(100*paused/tasks).toFixed(2):0,missedPct:planted?+(100*missed/planted).toFixed(2):0,
@@ -36,7 +39,7 @@ function run(cfg,trial){
  events.push({hour:0,...output()})
  for(let elapsed=0;elapsed<=6000;elapsed+=cfg.minutes){
   if(elapsed){
-   now+=cfg.minutes*60000
+   now=zero+elapsed*60000
    const old=s.walk.until
    m.advance(s)
    if(old!==s.walk.until)roams++
@@ -48,6 +51,7 @@ function run(cfg,trial){
    assert.deepEqual(s.walk,prev)
   }
   assert(m.validWalk(s)&&m.validCrew(s))
+  assert(!assigned().includes(s.lake.angler))
   assert.equal(new Set(assigned()).size,assigned().length)
   assert(s.walk.ids.every(id=>s.owned[id]))
   for(let i=s.work.length-1;i>=0;i--)if(now>=s.work[i].end)assert(m.take(s,i))
@@ -60,9 +64,24 @@ function run(cfg,trial){
      (i%7===0&&m.price(s,a.id)>m.items[a.id].value*1.14))
    assert(m.harvest(s,i,!keep))
   }
-  for(let j=0;j<cfg.fish;j++){
-   const meta={gear:{id:0,wild:false},combo:j+1,perfect:Math.random()<.18,boost:0}
-   assert(m.landFish(s,m.fishChoice(s,meta)+20,meta))
+  for(let j=0;hour<100&&j<cfg.fish;j++){
+   if(s.lake.visit)assert(m.lakeAction(s,'lake:visit:0').ok)
+   if(cfg.minutes!==60&&cycle%5===4)m.lakeAction(s,'lake:spot:1')
+   else m.lakeAction(s,'lake:spot:0')
+   const {cast}=m.startCast(s)
+   if(!cast){assert(m.hero(s,'mugi').full<21);break}
+   casts++
+   cast.aim.forEach((v,k)=>m.style(s,k,Math.random()<.83?v:1-(v%2)))
+   const target=cast.sign===1?cast.center:1-cast.center
+   // Vary timing by visit cadence. Include slower first-time players.
+   const jitter=cfg.minutes===60?430:cfg.minutes===30?330:275
+   const ms=Math.max(0,Math.round(1000*target/cast.speed+2*jitter*(Math.random()-.5)))
+   now=cast.bite+ms
+   rodTime+=now-cast.line.start
+   const expected=m.gauge(cast).hit
+   const result=m.reel(s)
+   assert.equal(result.ok,expected)
+   if(!result.ok)escaped++
   }
   for(let j=0;j<3;j++){
    const o=s.orders[j]
@@ -102,7 +121,7 @@ function run(cfg,trial){
    }
    tasks++;if(m.hungry(h))paused++
    if(m.hungry(h))continue
-   if(!m.jobOf(s,id))assert(m.assign(s,posts[j],id))
+   if(id!==s.lake.angler&&!m.jobOf(s,id))assert(m.assign(s,posts[j-Number(!!cfg.fish)],id))
    if(j<2&&s.dust>=15&&m.stats(s,p).lv<9)m.train(s,p)
    const order=[0,2,4,6,8,1,3,5,7,9]
    for(const i of order)m.learn(s,p,i)

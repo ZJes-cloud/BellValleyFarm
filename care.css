@@ -47,3 +47,7 @@
  .skillrows .skillHint{grid-area:1/2/3/3;padding:0 .52em}
  .skillrows .node>small{line-height:1.26}
 }
+.skillrows .node em{font-size:.82em;font-style:normal;color:#775634}
+.skillrows .node.advance{border-color:#73a151;background:linear-gradient(#faffea,#d9f1bd);box-shadow:0 .12em #658d44}
+.skillrows .node.advance .skillHint{background:#477432;color:white}
+@media(min-width:700px){.skillrows .node>small{font-size:.77em}.skillrows .node{padding-inline:.43em}}

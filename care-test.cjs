@@ -26,8 +26,13 @@ for(const p of m.pals){
   }
   const pts=m.stats(test,p).pts
   assert(m.learn(test,p,index))
-  assert(!m.learn(test,p,index,note));assert(reason.includes('已学会'))
+  const v=m.stats(test,p).nodes[index].current
   assert.equal(m.stats(test,p).pts,pts-[1,1,2,2,3][r])
+  assert(m.learn(test,p,index));assert.equal(m.stats(test,p).nodes[index].rank,2)
+  assert(m.learn(test,p,index));assert.equal(m.stats(test,p).nodes[index].rank,3)
+  assert(m.stats(test,p).nodes[index].current>v)
+  assert(!m.learn(test,p,index,note));assert(reason.includes('最高级'))
+  assert.equal(m.stats(test,p).pts,pts-[1,1,2,2,3][r]-2)
  }
  assert.deepEqual(reload(test).heroes[p.id].nodes,[0,2,4,6,8])
 }

@@ -46,11 +46,23 @@ await skip(26*60000);await p.waitForTimeout(700);await c('harvest');await c('all
 await c('#tray [data-a=mill]');await shot('mill');await c('cook:13:1');await c('close')
 await c('#tray [data-a=market]');await c('market:2');await shot('exchange')
 await match('ex:sell:2:1:');await c('ex:side:2:buy');await match('ex:buy:2:1:');await c('close')
-await c('.pin[data-a=fish]');await shot('fish');await c('.fp-action')
-await p.waitForSelector('.fp-gauge:visible')
-await p.evaluate(()=>new Promise(resolve=>{function next(){const n=document.querySelector('.fp-needle').getBoundingClientRect(),z=document.querySelector('.fp-best').getBoundingClientRect();if(Math.abs(n.x+n.width*.5-z.x-z.width*.5)<z.width*.4){document.querySelector('.fp-action').click();resolve()}else requestAnimationFrame(next)}next()}))
-await shot('got');assert.equal((await state()).counts.fish,1);await c('close')
 await skip(241000);await p.waitForTimeout(850);await c('#tray [data-a=mill]');await c('take:0');await c('close')
+await c('crew:farm');await c('#modal [data-a="crew:mill"]');await c('assign:mill:mugi');await c('close')
+await c('.pin[data-a=fish]');await c('fish:pick');await c('lake:pick:mugi');await shot('fish')
+await c('#modal [data-fish=cast]')
+await p.waitForSelector('#dock-meter:visible',{timeout:17000})
+await p.evaluate(()=>new Promise(resolve=>{
+ for(const b of document.querySelectorAll('.rod-method button.recommend'))b.click()
+ function next(){
+  const n=document.querySelector('#dock-meter b'),z=document.querySelector('#dock-meter i')
+  if(!document.querySelector('[data-fish=reel]'))return resolve()
+  if(Math.abs(parseFloat(n.style.left)-parseFloat(z.style.left)-parseFloat(z.style.width)/2)<parseFloat(z.style.width)*.42){
+    document.querySelector('[data-fish=reel]').click();resolve()
+  }else requestAnimationFrame(next)
+ }
+ next()
+}))
+await shot('got');assert.equal((await state()).counts.fish,1);await c('lake:visit:0');await c('close')
 await c('sail');await c('fleet:option:3');await c('fleet:insure');await match('fleet:send:');assert.ok((await state()).ship)
 await skip(181000);await p.waitForTimeout(810);await shot('return');await c('fleet:collect');await c('close')
 await c('box');await c('focus:sky');await shot('box');await c('draw:breeze');await shot('loot');await c('close');await c('pals');assert.equal(await p.locator('.grid .tilecard').count(),16);await c('close')

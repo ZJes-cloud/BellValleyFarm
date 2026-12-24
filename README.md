@@ -1,4 +1,4 @@
-# 孢绒绒 · 风铃谷农场 3.1.1 ｜ 相伴季
+# 孢绒绒 · 风铃谷农场 3.2.0 ｜ 风铃钓场
 
 [下载 Windows 安装包](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValleySetup.exe)　·　[下载离线网页版](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValley.html)　·　[经营指南与模拟结果](handbook.md)　·　[伙伴系列](research.md)
 
@@ -6,7 +6,19 @@
 
 一款固定俯视角的 3D 种田经营试玩游戏。从 500 金币和 6 块农田开始，浇水后作物在 15–60 分钟内成熟。每页最多 18 块田，逐块开垦或升级。通过合作社回款，也可以做库存交易、钓鱼、烹饪、摆摊、远航和小镇共建。16 位孢绒绒各有五层技能树，开局只有选中的伙伴，默认待命，八个岗位均为空。每位伙伴同时只能在一个岗位，每岗最多两位。点「选择伙伴」安排待命伙伴。工作中随时可以下岗，回到待命名单后可立即在其他岗位上岗。
 
-相伴季更新了两套共 16 个模型。进入图鉴可旋转查看每一款，切换待机、散步和收礼动作。散步队伍由同行伙伴与最多两位已结识的伙伴组成。点它们可以分享工坊餐点、送礼和查看亲密回礼进度。
+## 风铃钓场
+
+点击农场左下的「钓鱼」。在栈桥上安排 **1 位钓手**，另有 **2 个可选员工位**。三人不能兼岗。只有钓手拿竿，体力按实际垂钓时间扣除，100 点可钓 30 分钟。员工负责照料钓场，成功上鱼才扣体力。排班、喂养、制饵、渔具兑换和鱼谱都能在钓场完成。
+
+![水车急滩实机，含钓手与两名钓场员工](docs/river.png)
+
+从荷香浅湾开始，观察竿尖、浮漂和水纹。选对力度、竿向和收线速度，青色区域会变宽。游标进入时点击「提竿」或按空格。可在「指南」关闭手法提示。水车急滩难度稍高，珍鱼更常见。
+
+伙伴的每项技能可升到 3 级。已学的技能保留初始效果，后两次升级各需 1 点。查看技能卡可看到当前等级、下一等级的加成和未满足的条件。
+
+## 伙伴图鉴
+
+两套系列共有 16 个模型。进入图鉴可旋转查看每一款，切换待机、散步和收礼动作。散步队伍由同行伙伴与最多两位已结识的伙伴组成。点它们可以分享工坊餐点、送礼和查看亲密回礼进度。
 
 ![图鉴中的伙伴与动作预览](docs/friend.png)
 
@@ -31,11 +43,13 @@ npm ci
 node build.cjs
 node regression.cjs
 node care-test.cjs
+node angling-test.cjs
 node rig-test.cjs
 node simulate.cjs
 node hundred.cjs
 node play.cjs
 node play-care.cjs
+node play-angler.cjs
 node staffing.cjs
 node responsive.cjs
 node win/build.cjs
@@ -70,7 +84,9 @@ node win/build.cjs
 - legacy-sculpt.js、dream.js、gifts.js 供旧场景导出器使用。下方 export.cjs 和 farm.py 用于重建旧版静态场景。
 - land.js、buildings.js、world.js 和 models.js 负责场景、建筑、农作物和装饰。农场使用固定俯视的正交相机。arch.blend 和 arch.json 对应花门模型与运行时几何，arch.py 可在独立 Blender 后台进程中重新生成它们。
 - art/prompts.json 保留通过内置 image_gen 制作的 5 组辅助插画的提示词。草地与池塘转为宽 1460 和 1000 像素的 WebP，三组透明图标由 Sharp 按连通区域切分至最长边 196 像素，按中心锚点显示。audio.js 实时合成声音。
-- catalog.js 管理物品、系列和任务，logic.js 负责产出、订单、季节和存档校验，fishing.js 负责钓鱼，views.js 与 app.js 负责界面和交互。pack-build.cjs 与 packs.js 负责扩展包的构建及载入。Three.js 许可见 THREE-LICENSE.txt。
+- catalog.js 管理物品、系列和任务，logic.js 负责产出、订单、季节和存档校验，fishery.js 管理每竿结算和钓场存档，fishing.js 负责钓鱼交互，pond.js 渲染独立场景，views.js 与 app.js 负责界面和交互。pack-build.cjs 与 packs.js 负责扩展包的构建及载入。Three.js 许可见 THREE-LICENSE.txt。
+
+钓场沿用主农场的材质、正交相机和伙伴骨骼。栈桥、磨坊、水车和拱桥通过 Blender MCP 制作。运行时使用 riverbank.json，无需安装 Blender。需要重建时，用独立的 Blender 5.3 会话执行 pond.py。脚本会写入当前目录的 riverbank.json 和上一级目录的 Windbell-River.blend，两个钓点的建筑在源文件中分开展示。
 
 如需从基础游戏几何重新生成 Blender 工程，可在一份独立源码副本中执行下列命令。脚本会写入同名工程文件，独立编辑过的文件请另存。导出脚本针对基础 16 款，自定义 GLB 可以在 Blender 中另行导入。修改 Blender 文件不会自动改写游戏。
 

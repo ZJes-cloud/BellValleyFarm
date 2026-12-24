@@ -9,7 +9,7 @@ import {shopAction} from './stand.js'
 import {series,pals,crops,items,recipes,fish,decorList,skills,upgrades,missions} from './catalog.js'
 import {KEY,DAY,weathers,seasons,load,calendar,mission,pet,bondLv,buff,need,price,cost,time,stock,enough,consume,count,stat,exp,roll,orderCoin,stage,water,sow,harvest,poolInfo,draw} from './logic.js'
 import './audio.js'
-import './fishing.js'
+import {mountFish} from './fishing.js'
 import {makeWorld,coord} from './world.js'
 import {art,img,svg,esc,fmt,itm,item,btn,panel,hudHtml,qdata,left,rem} from './views.js'
 import arch from './arch.json'
@@ -19,7 +19,7 @@ import {arrival} from './start.js'
 import {advance,quota,rank,cashEntry,cook,take,chance} from './logic.js'
 import {shipReady,fleetAction,guildAction} from './guild.js'
 import {marketAction} from './exchange.js'
-import {lakeAction,mountFish} from './fishery.js'
+import {lakeAction} from './fishery.js'
 import {townAction} from './town.js'
 let lastBaskets=0,stopPreview,choosing=false,memo='经营结算',period=Math.floor(Date.now()/1800000)
 const descriptions={claim:'手记奖励',welcome:'访客回礼',festival:'节庆回礼',roll:'更换心愿单',ship:'心愿交付',upgrade:'设施升级',expand:'土地开垦',deco:'庭院购置',lake:'钓场',village:'风铃镇共建',cook:'工坊加工',take:'工坊取货与升级',ex:'集市成交',fleet:'远航货栈',guildact:'职业与清单',fish:'垂钓升级'}
@@ -144,14 +144,14 @@ function show(type,key='',keep=false){
  if(type==='box'){key=key||info.series;info.series=key}
  page=type;arg=key
  $('wrap').hidden=false;world.sleep(true)
- modal.className=['pal','settings','quest','reveal','odds','calendar','confirm','home'].includes(type)?'narrow':''
+ modal.className=type==='fish'?'fishModal':['pal','settings','quest','reveal','odds','calendar','confirm','home'].includes(type)?'narrow':''
  modal.innerHTML=panel(game,type,key,info)
  modal.querySelector('.pane')?.insertAdjacentHTML('afterbegin',crewStrip(game,type,info))
  if(modal.querySelector('.pane'))modal.querySelector('.pane').scrollTop=prior
  if(type==='reveal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(info.last.model,true,true)
  if(type==='pal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(pals.find(x=>x.id===key).model,true,info.celebrate===key)
  info.celebrate=''
- if(type==='fish')fishStop=mountFish(game,info,{play,toast,changed:()=>{memo='垂钓与升级';changed()},show})
+ if(type==='fish')fishStop=mountFish(game,info,{play,toast,save,changed:()=>{memo='垂钓与升级';changed()},show})
 
 }
 function update(){changed();if(page&&page!=='fish')show(page,arg,true)}
@@ -199,7 +199,10 @@ function handle(cmd){
  if(a==='ex'||a==='village'||a==='lake'){
   const res=(a==='ex'?marketAction:a==='village'?townAction:lakeAction)(s,cmd,info)
   if(res.msg){toast(res.msg);if(res.ok)play(a==='ex'?'sell':'quest')}
-  changed();show(page,arg,true);return
+  changed()
+  if(a==='lake'&&res.go!==undefined)show('fish',res.go)
+  else show(page,arg,true)
+  return
  }
  if(a==='guildact'||a==='fleet'){
   const str=a==='fleet'?fleetAction(s,cmd,arg,info):guildAction(s,cmd)
@@ -315,8 +318,10 @@ function handle(cmd){
  info.picking=false
  break}
  case 'tree':if(p&&s.owned[k]){if(page!=='crew')info.back=['pal',k];show('tree',k)}return
- case 'learn':if(!p||!learn(s,p,Number(j),msg=>toast(msg,p.img)))return
- play('level');toast('习得新技能',p.img);break
+ case 'learn':{
+ if(page!=='tree'||arg!==k||!p||!learn(s,p,Number(j),msg=>toast(msg,p.img)))return
+ const node=stats(s,p).nodes[Number(j)]
+ play('level');toast(node.name+' · '+node.rank+' 级（+'+node.current+'%）',p.img);break}
  case 'convert':case 'study':
  if(!train(s,p,a==='convert',msg=>toast(msg,p.img)))return
  play('quest');break
@@ -429,8 +434,8 @@ function events(){
  else if(/^[1-7]$/.test(e.key))handle(['seed','water','harvest','bag','market','mill','build'][+e.key-1])
  })
  window.addEventListener('resize',()=>{world.resize();redraw()})
- window.addEventListener('pagehide',save)
- document.addEventListener('visibilitychange',()=>{last=now();if(document.hidden)save();else{tick();redraw()}})
+ window.addEventListener('pagehide',()=>{fishStop?.pause?.();save()})
+ document.addEventListener('visibilitychange',()=>{last=now();if(document.hidden){fishStop?.pause?.();save()}else{tick();redraw()}})
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();save();toast('画面暂时中断，已保存进度')})
  $('scene').addEventListener('webglcontextrestored',()=>{location.reload()})
 }
