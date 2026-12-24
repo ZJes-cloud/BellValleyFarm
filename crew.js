@@ -24,11 +24,39 @@ function tree(p){
  })
 }
 const hour=3600000
+function startWith(s,id){
+ if(!pals.some(p=>p.id===id)||s.welcomed)return false
+ s.welcomed=true;s.active=id;s.owned={[id]:1};s.teams={};s.heroes={}
+ setup(s);return true
+}
+const jobOf=(s,id)=>Object.keys(jobs).find(key=>s.teams[key]?.includes(id))
+const finish=h=>h.shifts.reduce((end,w)=>Math.max(w.end,end),0)
 function setup(s){
  s.heroes??={};s.teams??={}
  const names=pals.filter(p=>s.owned[p.id]).map(p=>p.id)
- for(const key in jobs)s.teams[key]??=Array.from(new Set([s.active,...names])).slice(0,2)
- for(const k of names)hero(s,k)
+ const keys=Object.keys(jobs)
+ const prior=s.teams
+ const fresh=!keys.some(key=>Array.isArray(prior[key]))
+ // v3.0.0 assigned both initial pals to every post. Preserve collections, not clones.
+ s.teams=Object.fromEntries(keys.map(k=>[k,[]]))
+ if(fresh&&names.includes(s.active))s.teams.farm.push(s.active)
+ for(const id of names){
+  const h=hero(s,id);settle(h)
+  const posts=keys.filter(key=>prior[key]?.includes(id))
+  const existing=h.shifts.reduce((a,w)=>!a||w.end>a.end?w:a,null)
+  if(existing)h.shifts=h.shifts.filter(w=>w.job===existing.job)
+  const legacyDefault=posts.length===keys.length
+  const chosen=existing?.job||(legacyDefault?(id===s.active?'farm':null):posts[0])
+  if(chosen&&s.teams[chosen].length<2)s.teams[chosen].push(id)
+ }
+}
+function assign(s,job,id){
+ if(!Object.hasOwn(jobs,job)||!s.owned[id]||!pals.some(p=>p.id===id))return false
+ const old=jobOf(s,id),h=hero(s,id);settle(h)
+ if(h.shifts.length||old!==job&&s.teams[job].length>=2)return false
+ if(old)s.teams[old]=s.teams[old].filter(k=>k!==id)
+ if(old!==job)s.teams[job].push(id)
+ return true
 }
 function hero(s,k){
  return s.heroes[k]??={xp:0,extra:0,nodes:[],energy:100,at:Date.now(),shifts:[]}
@@ -64,24 +92,32 @@ function learn(s,p,i){
 }
 function team(s,job,ms=0){
  const debit=jobs[job][1]*(ms?ms/hour:1)
- return (s.teams[job]||[]).filter(id=>s.owned[id]&&available(hero(s,id))+1e-7>=debit)
+ return [...new Set(s.teams[job]||[])].filter(id=>{
+  if(!s.owned[id]||jobOf(s,id)!==job)return false
+  const h=hero(s,id)
+  return available(h)+1e-7>=debit&&h.shifts.every(w=>w.job===job)
+ }).slice(0,2)
 }
 function perk(s,key,ms=0,ids=null){
  const [,,limit,job]=effects[key]
  let n=0
- for(const id of ids||team(s,job,ms)){
+ for(const id of (ids?team(s,job,ms).filter(id=>ids.includes(id)):team(s,job,ms))){
   const p=pals.find(p=>p.id===id),{lv,nodes,h}=stats(s,p)
   const v=nodes.filter((node,i)=>node.key===key&&h.nodes.includes(i)).reduce((t,x)=>t+x.value,0)
   n+=(v+(theme(p)[1]===key?effects[key][1]:0)+(['speed','fuel'].includes(key)?0:1))*(1+.02*(lv-1)+Math.min(4,Math.floor((s.bond[id]||0)/6))*.025)
  }
  return Math.min(limit,Math.round(n))
 }
-function work(s,job,ms=0,ids=team(s,job,ms)){
+function work(s,job,ms=0,ids=null,start=Date.now()){
+ const eligible=team(s,job,ms)
+ ids=ids?eligible.filter(id=>ids.includes(id)):eligible
  const rate=jobs[job][1]
  for(const k of ids){
   const h=hero(s,k);settle(h)
   if(ms){
-   const end=h.at+ms,w=h.shifts.find(w=>w.end===end&&w.job===job)
+   const end=start+ms
+   if(end<=h.at)continue
+   const w=h.shifts.find(w=>w.end===end&&w.job===job)
    if(w)w.rate+=rate
    else h.shifts.push({end,rate,job})
   }else {h.energy=Math.max(0,h.energy-rate);h.xp+=rate*1.8}
@@ -96,5 +132,5 @@ function validCrew(s){
  })&&Object.entries(s.heroes).every(([k,h])=>good(k)&&bounded(h.xp,1e14)&&Number.isSafeInteger(h.extra)&&h.extra>=0&&Array.isArray(h.nodes)&&new Set(h.nodes).size===h.nodes.length&&h.nodes.every(n=>Number.isInteger(n)&&n>=0&&n<10)&&bounded(h.energy,100)&&bounded(h.at,1e14)&&Array.isArray(h.shifts)&&h.shifts.every(w=>Object.hasOwn(jobs,w.job)&&bounded(w.end,1e14)&&w.end>=h.at&&bounded(w.rate,1e5)))
 }
 
-export {jobs,effects,tree,theme,setup,hero,settle,available,stats,learn,levelXP,team,perk,work,validCrew}
+export {jobs,effects,tree,theme,setup,startWith,jobOf,finish,assign,hero,settle,available,stats,learn,levelXP,team,perk,work,validCrew}
 

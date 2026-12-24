@@ -1,10 +1,10 @@
-# 孢绒绒 · 风铃谷农场 3.0 ｜ 丰收季
+# 孢绒绒 · 风铃谷农场 3.0.1 ｜ 丰收季
 
 [下载 Windows 安装包](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValleySetup.exe)　·　[下载离线网页版](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValley.html)　·　[经营指南与模拟结果](handbook.md)　·　[伙伴系列](research.md)
 
 ![风铃谷实机画面](docs/farm.png)
 
-一款固定俯视角的 3D 种田经营试玩游戏。从 500 金币和 6 块农田开始，浇水后作物在 15–60 分钟内成熟。每页最多 18 块田，逐块开垦或升级。通过合作社回款，也可以做库存交易、钓鱼、烹饪、摆摊、远航和小镇共建。16 位孢绒绒各有五层技能树，八个岗位可分别指派两位伙伴。
+一款固定俯视角的 3D 种田经营试玩游戏。从 500 金币和 6 块农田开始，浇水后作物在 15–60 分钟内成熟。每页最多 18 块田，逐块开垦或升级。通过合作社回款，也可以做库存交易、钓鱼、烹饪、摆摊、远航和小镇共建。16 位孢绒绒各有五层技能树，开局只有选中的伙伴，默认在田园上岗。每位伙伴同时只能在一个岗位，每岗最多两位。空闲时可直接调岗，持续工作需等到收工。
 
 ![伙伴技能树](docs/skills.png)
 
@@ -21,6 +21,7 @@
 ```powershell
 npm ci
 node build.cjs
+node regression.cjs
 node simulate.cjs
 node play.cjs
 node responsive.cjs

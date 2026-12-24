@@ -1,5 +1,5 @@
-import {jobs,theme,effects,hero,available,stats,levelXP,perk} from './crew.js'
-import {baskets,pageTiles,landPrice,upgradePrice,forecast,odds} from './logic.js'
+import {jobOf,finish,jobs,theme,effects,hero,available,stats,levelXP,perk} from './crew.js'
+import {plantingPlan,baskets,pageTiles,landPrice,upgradePrice,forecast,odds} from './logic.js'
 import {standView} from './stand.js'
 import {series,pals,crops,items,recipes,fish,decorList,skills,upgrades,missions} from './catalog.js'
 import {KEY,DAY,weathers,seasons,load,calendar,mission,pet,bondLv,buff,need,price,cost,time,stock,enough,consume,count,stat,exp,roll,orderCoin,stage,water,sow,harvest,poolInfo,draw} from './logic.js'
@@ -60,15 +60,15 @@ function farmHUD(s){
 }
 
 function whole(s,info){
- const id=info.wholeSeed||0,c=crops[id],unit=cost(s,id),ready=s.fields.filter(t=>stage(t)===2).length
- const empty=s.fields.filter(t=>!t).length,dry=s.fields.filter(t=>t&&!t.wet).length,num=Math.min(empty,Math.floor(s.coin/unit))
+ const id=info.wholeSeed||0,c=crops[id],{unit,empty,num,free,total}=plantingPlan(s,id)
+ const ready=s.fields.filter(t=>stage(t)===2).length,dry=s.fields.filter(t=>t&&!t.wet).length
  return `<div class="gcol"><div class="between">${act('estate','返回田庄','tiny mild')}<b>${Math.ceil(s.fields.length/18)} 页 · ${s.fields.length} 块田</b></div>
  <div class="paper gcol"><h3>一、收获所有成熟田</h3>
  <div class="row flow">${act('bulk:store','入库 '+ready+' 块','',!ready)}${act('bulk:cash','直供结款 '+ready+' 块','gold',!ready)}</div><small>这次选择只用于本次全场收成。直供的作物不进仓库。</small></div>
  <div class="paper gcol"><h3>二、所有空田播种</h3>
  <div class="jobnav">${crops.filter(a=>a.level<=s.lv).map(a=>act('wholeSeed:'+a.id,img(a.img)+a.name,'tiny '+(a.id===id?'gold':'mild'))).join('')}</div>
  <small>空田 ${empty} 块 · ${c.name}每块 ${unit} 金 · 按田号顺序播种至资金用尽</small>
- ${act('bulk:plant:'+id,'播种 '+num+' 块　'+money(num*unit),'full',!num)}</div>
+ ${act('bulk:plant:'+id,free?'免费补种 1 块胡萝卜':'播种 '+num+' 块　'+money(total),'full',!num)}</div>
  <div class="paper gcol"><h3>三、所有干田浇水</h3>
  <small>依田号分配伙伴精力，精力用完后剩余农田照常浇水，无伙伴加成。</small>${act('bulk:water','浇水 '+dry+' 块','full',!dry)}</div></div>`
 }
@@ -98,15 +98,15 @@ function roster(s,key){
  const ids=s.teams[key],ongoing=['farm','mill','sail'].includes(key)
  return `<div class="gcol">
  <div class="jobnav">${Object.entries(jobs).map(([k,[n]])=>act('crew:'+k,n,'tiny '+(k===key?'gold':'mild'))).join('')}</div>
- <div class="between flow"><b>${jobs[key][0]}　${ids.length}/2 人</b>${act('goback','返回工作','tiny mild')}</div>
- <div class="paper"><b class="good">${effectDesc(s,key)}</b> ${ongoing?'· 以一小时为例':''}<p class="hint">${jobs[key][2]}消耗每人 ${jobs[key][1]} 精力。${ongoing?'开始时按原工时预留，实际工时逐渐扣除，换班不影响已接任务。':'仅成功结算扣精力。'} 精力不足会自动跳过该伙伴，仍可独自经营。全休时 6 小时回满。</p></div>
+ <div class="between flow"><b>${jobs[key][0]} · 已上岗 ${ids.length} 人　共 ${stat(s,'friends')} 位伙伴</b>${act('goback','返回工作','tiny mild')}</div>
+ <div class="paper"><b class="good">${effectDesc(s,key)}</b> ${ongoing?'· 以一小时为例':''}<p class="hint">${jobs[key][2]}消耗每人 ${jobs[key][1]} 精力。${ongoing?'开始时按原工时预留，按实际工时扣除，收工后可调岗。':'仅成功结算扣精力。'} 精力不足会自动跳过该伙伴，仍可独自经营。全休时 6 小时回满。</p></div>
  <div class="gxpair">${pals.filter(p=>s.owned[p.id]).map(p=>{
-  const h=hero(s,p.id),{lv,pts}=stats(s,p),free=available(h),on=ids.includes(p.id)
+  const h=hero(s,p.id),{lv,pts}=stats(s,p),free=available(h),on=ids.includes(p.id),post=jobOf(s,p.id),end=finish(h)
   return `<div class="paper member ${on?'on':''}"><div class="row">${img(p.img)}<div class="spread"><b>${p.name}　Lv.${lv}</b><small>${theme(p)[0]} · ${effects[theme(p)[1]][0]}</small></div></div>
-  ${bar(h.energy/100)}<small>精力 ${h.energy.toFixed(1)}　可用 ${free.toFixed(1)}　${h.shifts.length?'工作中':h.energy<100?'休息中':'已满'}</small>
-  <div class="between">${act('tree:'+p.id,'技能树 · '+pts+' 点','tiny mild')}${act('assign:'+key+':'+p.id,on?'已上岗 ✓':'上岗','tiny '+(on?'':'gold'),!on&&ids.length>=2)}</div></div>`
+  ${bar(h.energy/100)}<small>精力 ${h.energy.toFixed(1)}　可用 ${free.toFixed(1)}　${post?jobs[post][0]:'待命'}${end?' · '+rem(end)+' 后收工':''}</small>
+  <div class="between">${act('tree:'+p.id,'技能树 · '+pts+' 点','tiny mild')}${act('assign:'+key+':'+p.id,end?'工作中':on?'下岗':ids.length>=2?'已满员':post?'调至'+jobs[key][0]:'上岗','tiny '+(on?'':'gold'),!!end||!on&&ids.length>=2)}</div></div>`
  }).join('')}</div>
- <p class="hint">点已上岗可卸下。伙伴可跨岗位共享精力，每个岗位最多两位，不可重复。每消耗 1 精力累积 1.8 成长经验。</p></div>`
+ <p class="hint">每位伙伴只能上一个岗位，同一岗位最多两位。调岗会自动离开原岗位。每消耗 1 精力累积 1.8 成长经验。</p></div>`
 }
 function growth(s,p,info){
  const {lv,pts,h,nodes}=stats(s,p),next=levelXP(lv+1)
@@ -196,11 +196,11 @@ function panel(s,type,arg,info){
  case 'pal':{
  const a=pals.find(x=>x.id===key)||p,own=!!s.owned[a.id],n=a.rare?24:12
  const ix=pals.indexOf(a),prev=pals[(ix+pals.length-1)%pals.length],next=pals[(ix+1)%pals.length]
- return wrap(a.name,a.img,`<div class="prize turn ${a.set==='breeze'?'blue':''}"><div id="showroom"></div>${btn('pal:'+prev.id,svg('right'),'round back',false,'上一款')}${btn('pal:'+next.id,svg('right'),'round forward',false,'下一款')}<span class="pill">${ix+1} / ${pals.length}　拖动旋转</span></div><div class="between lead"><b>${setName(a)}${a.rare?' · 隐藏':''}</b><div class="good">${skillText(s,a)}</div></div><div class="col">${own?act('tree:'+a.id,'伙伴成长 · 学习技能　'+stats(s,a).pts+' 点','gold full'):''}${card(`<p class="desc">${a.story}</p>`)}${own?card(`<div class="between"><h3>亲密 Lv. ${bondLv(s,a.id)}</h3><span class="hint">${Math.min(24,s.bond[a.id]||0)} / 24</span></div>${bar((s.bond[a.id]||0)/24)}<div style="margin-top:10px" class="between"><span class="hint">最爱 ${item(a.fav)} · 亲密 +3</span>${act('gift:'+a.id,'送礼物','tiny gold',bondLv(s,a.id)===5)}</div>`):card(`拥有 ${s.thread} 根星线 · 定向兑换需要 ${n} 根`)}<div class="middle">${act('pals','图鉴','mild')}${own?act('equip:'+a.id,s.active===a.id?'正在同行':'一起去农场','',s.active===a.id):act('exchange:'+a.id,'兑换','',s.thread<n)}${a.set!=='home'?act('box:'+a.set,'看系列','mild'):''}</div></div>`)
+ return wrap(a.name,a.img,`<div class="prize turn ${a.set==='breeze'?'blue':''}"><div id="showroom"></div>${btn('pal:'+prev.id,svg('right'),'round back',false,'上一款')}${btn('pal:'+next.id,svg('right'),'round forward',false,'下一款')}<span class="pill">${ix+1} / ${pals.length}　拖动旋转</span></div><div class="between lead"><b>${setName(a)}${a.rare?' · 隐藏':''}</b><div class="good">${skillText(s,a)}</div></div><div class="col">${own?act('tree:'+a.id,'伙伴成长 · 学习技能　'+stats(s,a).pts+' 点','gold full'):''}${card(`<p class="desc">${a.story}</p>`)}${own?card(`<div class="between"><h3>亲密 Lv. ${bondLv(s,a.id)}</h3><span class="hint">${Math.min(24,s.bond[a.id]||0)} / 24</span></div>${bar((s.bond[a.id]||0)/24)}<div style="margin-top:10px" class="between"><span class="hint">最爱 ${item(a.fav)} · ${bondLv(s,a.id)===5?'亲密已满':'亲密 +'+Math.min(3,24-(s.bond[a.id]||0))}</span>${act('gift:'+a.id,'送礼物','tiny gold')}</div>`):card(`拥有 ${s.thread} 根星线 · 定向兑换需要 ${n} 根`)}<div class="middle">${act('pals','图鉴','mild')}${own?act('equip:'+a.id,s.active===a.id?'正在同行':'一起去农场','',s.active===a.id):act('exchange:'+a.id,'兑换','',s.thread<n)}${a.set!=='home'?act('box:'+a.set,'看系列','mild'):''}</div></div>`)
  }
  case 'gift':{
  let a=pals.find(x=>x.id===key),available=items.filter(i=>s.bag[i.id]>0)
- return wrap('给'+a.name+'送礼',6,hint(`送出一份物品，亲密 +1。${items[a.fav].name} 是最爱，亲密 +3。每 6 点升级一次，加强岗位技能，送礼还可获得成长经验。`)+(available.length?gr(available.map(i=>btn(`give:${a.id}:${i.id}`,`${img(i.img)}${i.name} ×${s.bag[i.id]}<b class="good">+${i.id===a.fav?3:1} 亲密</b>`,'tilecard'))):act('close','去收获作物')))
+ return wrap('给'+a.name+'送礼',6,hint(`送出一份物品，亲密 +1。${items[a.fav].name} 是最爱，亲密 +3。每 6 点升级一次。亲密满级后仍可送礼完成任务，成长满级后不再获得经验。`)+(available.length?gr(available.map(i=>btn(`give:${a.id}:${i.id}`,`${img(i.img)}${i.name} ×${s.bag[i.id]}<b class="good">${bondLv(s,a.id)===5?'亲密已满':'+'+Math.min(24-(s.bond[a.id]||0),i.id===a.fav?3:1)+' 亲密'}</b>`,'tilecard'))):act('close','去收获作物')))
  }
  case 'build':{
  let n=s.fields.length
@@ -212,7 +212,7 @@ function panel(s,type,arg,info){
  }
  case 'calendar':{
  const f=['雏菊野餐会','河灯夜游会','丰收大集','初雪赠礼节'][d.season],goal=[0,20,2,12][d.season],qty=[6,3,6,2][d.season]
- return wrap('四季日历','foods8',`<div class="col">${card(`<h3>第 ${s.day} 天 · ${seasons[d.season]} ${d.day} 日 ${svg(d.sky)} ${weathers[d.sky][0]}</h3><p class="desc">${weathers[d.sky][1]}。距离下一个交易日还有 ${rem(s.anchor+DAY-s.elapsed)}。</p><p class="hint">现实 6 小时为一天，每季 5 天。离线期间农场继续运行，作物成熟后不会枯萎。</p>`)}${card(`<h3>${f}</h3><div class="hint">每一季可参加一次，获得 100 金币和 8 颗心星。</div><div class="between">${resource(s,{[goal]:qty})}${act('festival',s.holiday[Math.floor((s.day-1)/5)]?'已参加':'送去会场','gold',!!s.holiday[Math.floor((s.day-1)/5)]||s.bag[goal]<qty||!s.bag[goal])}</div>`)}${card(`<h3>接下来的三天</h3>${[1,2,3].map(i=>{let a=calendar({...s,day:s.day+i});return `<div class="between" style="margin-top:10px"><span>${seasons[a.season]} ${a.day} 日　${weathers[a.sky][0]}</span><span class="hint">高价 ${item(a.hot)}</span></div>`}).join('')}`)}</div>`)
+ return wrap('四季日历','foods8',`<div class="col">${card(`<h3>第 ${s.day} 天 · ${seasons[d.season]} ${d.day} 日 ${svg(d.sky)} ${weathers[d.sky][0]}</h3><p class="desc">${weathers[d.sky][1]}。距离下一个交易日还有 ${rem(s.anchor+DAY-s.elapsed)}。</p><p class="hint">现实 6 小时为一天，每季 5 天。离线期间农场继续运行，作物成熟后不会枯萎。</p>`)}${card(`<h3>${f}</h3><div class="hint">每一季可参加一次，获得 100 金币和 8 颗心星。</div><div class="between">${resource(s,{[goal]:qty})}${act('festival',s.holiday[Math.floor((s.day-1)/5)]?'已参加':'送去会场','gold',!!s.holiday[Math.floor((s.day-1)/5)]||s.bag[goal]<qty||!s.bag[goal])}</div>`)}${card(`<h3>接下来的三天</h3>${[1,2,3].map(i=>{let a=calendar({...s,day:s.day+i});return `<div class="between" style="margin-top:10px"><span>${seasons[a.season]} ${a.day} 日　${weathers[a.sky][0]}</span><span class="hint">${weathers[a.sky][1]}</span></div>`}).join('')}`)}</div>`)
  }
  case 'home':
  return wrap('草莓小屋',p.img,`<div class="col"><div class="banner" style="background-image:url(${art('meadow')})">${img(p.img)}<div><h2>${esc(s.name)}</h2><p>Lv. ${s.lv}　${s.xp} / ${need(s)} 经验</p></div></div>${bar(s.xp/need(s))}${card(`<div class="row"><input type="text" maxlength="7" id="rename" value="${esc(s.name)}">${act('rename','改名','tiny')}</div>`)}${card(`<div class="between"><span>收获 ${stat(s,'harvest')} 次</span><span>交付 ${stat(s,'order')} 单</span><span>发现 ${stat(s,'kinds')} / 12 种作物</span></div><p class="hint">同行伙伴 ${p.name} · ${skillText(s,p)}</p>`)}<div class="middle">${act('calendar','日历')}${act('quest','手记','gold')}${act('fish','去钓鱼','mild')}</div></div>`)
@@ -227,12 +227,12 @@ function panel(s,type,arg,info){
  ['收获与播种','点成熟作物就能收获。点空地选种，选好后可连续点空地播种。底栏前三个工具都有批量操作，限当前页，干种子不计时。'],
  ['收入和心星','本日累计收获达首次收获时田地总数的 1、3、6 倍，自动发放 4、6、10 心星。心愿单也有心星。工坊能把原料变成成品，批量制作更省时。市场缺货时直接卖原材料也许更划算。点日历看节庆。'],
  ['招待来客','每天有两只孢绒绒到访，点它们送出两份作物。每次回礼包含至少 3 颗心星和金币，换日再来。'],
- ['给伙伴送礼','盲盒可用心星开启。给伙伴送东西提升亲密，排班后技能生效。同一伙伴各岗位共用精力，休息 6 小时回满。盲盒屋可查概率与保底。'],
+ ['给伙伴送礼','盲盒可用心星开启。给伙伴送东西提升亲密，排班后技能生效。每位伙伴限一个岗位，休息 6 小时回满。盲盒屋可查概率与保底。'],
  ['放松一下','点码头去钓鱼，点房子看统计，点风铃看手记。伙伴休息时也可以工作，作物不会枯萎。破产且无在田作物时，第一块胡萝卜可免费种。'],
  ['操作与保存','数字 1–7 切换底栏，空格执行批量操作，Esc 退出工具或弹窗。进度自动存在当前浏览器，换设备、更新版本前请先到设置导出存档。']
  ].map(([k,v])=>card(`<h3>${k}</h3><p class="desc">${v}</p>`)).join('')}${act('close','回农场')}</div>`)
  case 'settings':
- return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.0　丰收季 · 非官方试玩版</p></div>`)
+ return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.0.1　丰收季 · 非官方试玩版</p></div>`)
  case 'confirm':
  return wrap('确认更换存档',5,`<div class="col">${card(info.file?`将导入 ${esc(info.file.name)}，等级 ${info.file.lv}。当前农场进度会被覆盖。`:'重新开始将清空本机当前的农场进度与伙伴收藏。')}<div class="middle">${act('export','先导出','mild')}${act('settings','取消')}${act('replace','确认覆盖','pink')}</div></div>`)
  case 'fish':return wrap('涟漪池塘',13,fisheryView(s,key,info),balance)

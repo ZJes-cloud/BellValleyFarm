@@ -11,7 +11,7 @@ const reload=s=>m.load(JSON.stringify(s))
 function fresh(){
  const s=m.load()
  assert.deepEqual([s.coin,s.fields.length,s.star],[500,6,0])
- s.welcomed=true;s.owned.tree=1;s.teams={};m.setup(s);return s
+ assert(m.startWith(s,'mugi'));return s
 }
 function check(){
  let s=fresh()
@@ -30,6 +30,7 @@ function check(){
  for(let j=6;j<10008;j++){let c=m.landPrice(s);assert(m.expand(s));assert(m.landPrice(s)>c);assert(m.pageTiles(s).length<=18)}
  assert.equal(reload(s).fields.length,10008)
  s=fresh()
+ assert(m.assign(s,'market','mugi'));s.owned.tree=1;assert(m.assign(s,'market','tree'))
  m.stock(s,0,100)
  const q=m.quote(s,0,1,'sell')
  assert(!m.marketAction(s,`ex:sell:0:1:${q.t}:0`).ok)
@@ -40,9 +41,10 @@ function check(){
  }
  assert.equal(s.heroes.mugi.energy,0);assert.equal(m.perk(s,'trade'),0)
  tick(s,180);assert.equal(s.heroes.tree.energy,50);tick(s,180);assert.equal(s.heroes.tree.energy,100)
+ assert(m.assign(s,'sail','mugi'));assert(m.assign(s,'sail','tree'))
  s.lv=10;m.stock(s,20,16);m.stock(s,23,4);m.stock(s,28,1);s.coin=1500
  assert(m.fleetAction(s,'fleet:send:15','2',{}))
- s.teams.sail=[];tick(s,120);s=reload(s);assert.equal(s.heroes.mugi.energy,78);assert.equal(m.available(s.heroes.mugi),56)
+ assert(!m.assign(s,'market','tree'));tick(s,120);s=reload(s);assert.equal(s.heroes.mugi.energy,78);assert.equal(m.available(s.heroes.mugi),56)
  tick(s,120);assert.equal(s.heroes.tree.energy,56);tick(s,360);assert.equal(s.heroes.tree.energy,100)
  assert(new Set(m.pals.map(p=>JSON.stringify(m.tree(p)))).size===16)
  for(let p of m.pals){
@@ -78,7 +80,7 @@ function scenario(n,tier,roster,developed,route){
  while(s.fields.length<n)m.expand(s)
  s.tiers.fill(tier)
  if(developed){s.up[0]=Math.min(3,tier-1);s.up[3]=s.up[0];s.counts.seal_farm=tier-1;s.town[2]=tier-1}
- for(const p of m.pals.slice(0,roster-1))s.owned[p.id]=1
+ for(const p of m.pals.slice(0,roster))s.owned[p.id]=1
  m.setup(s)
  const names=Object.keys(s.owned)
  for(let id of names){
@@ -89,6 +91,7 @@ function scenario(n,tier,roster,developed,route){
  let qty=0,profit=0,rows=0,loss=0,buy=0
  for(let turn=0;turn<96;turn++){
   s.teams.farm=names.slice().sort((a,b)=>m.available(s.heroes[b])-m.available(s.heroes[a])).slice(0,2)
+  s.teams.market=names.filter(k=>!s.teams.farm.includes(k)).slice(0,2)
   s.coop=route==='coop'
   for(let j=0;j<n;j++){
    const id=(turn+j)%4
@@ -111,7 +114,7 @@ function scenario(n,tier,roster,developed,route){
 }
 function career(hours=180){
  t=1800000000000
- let s=fresh(),idle=0,events=[{hours:0,n:6,cash:500,lv:1,roster:2,best:1,upgrades:0,draws:0}],spent=0
+ let s=fresh(),idle=0,events=[{hours:0,n:6,cash:500,lv:1,roster:1,best:1,upgrades:0,draws:0}],spent=0
  for(let round=0;round<=hours*2;round++){
   if(round)tick(s,30)
   s.coop=true
@@ -160,7 +163,7 @@ function career(hours=180){
 
 check()
 let rolls=gacha(),scenarios=[]
-for(let [n,tier,r] of [[6,1,2],[12,1,2],[18,2,3],[36,2,5],[72,3,8],[144,4,12],[360,5,16],[1008,5,16]]){
+for(let [n,tier,r] of [[6,1,1],[12,1,2],[18,2,3],[36,2,5],[72,3,8],[144,4,12],[360,5,16],[1008,5,16]]){
  for(const route of ['coop','market'])scenarios.push(scenario(n,tier,r,true,route))
 }
 let journey=career()

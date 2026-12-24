@@ -1,5 +1,5 @@
-import {setup,work,jobs,learn,hero,stats} from './crew.js'
-import {pageTiles,expand,landPrice,improve} from './logic.js'
+import {startWith,assign,work,jobs,learn,hero,stats} from './crew.js'
+import {plantingPlan,give,pageTiles,expand,landPrice,improve} from './logic.js'
 import {crewStrip} from './views.js'
 import {shopAction} from './stand.js'
 import {series,pals,crops,items,recipes,fish,decorList,skills,upgrades,missions} from './catalog.js'
@@ -26,11 +26,7 @@ function beginTrial(){
  world.sleep(true)
  arrival(buddy=>{
   game=load()
-  game.welcomed=true
-  game.owned[buddy.id]=1
-  game.active=buddy.id
-  if(buddy.id==='mugi')game.owned.tree=1
-  game.teams={};setup(game)
+  startWith(game,buddy.id)
   choosing=false
   last=now()
   world.sleep(false)
@@ -67,7 +63,7 @@ function restore(){
 }
 function save(){
  game.saved=now()
- try{if(choosing)return;if(!inStore)throw Error();localStorage.setItem(KEY,JSON.stringify(game));savedAt=now();info.save=true}catch{info.save=false}
+ try{if(choosing)return;if(!inStore)throw Error();localStorage.setItem(KEY,JSON.stringify(game));savedAt=now();info.save=true}catch{if(info.save)toast('本地保存失败，请在设置中导出存档。');savedAt=now();info.save=false}
 }
 function toast(label,ic=null){
  const t=document.createElement('div');t.className='toast';t.innerHTML=(ic!==null?img(ic):'')+label;$('toasts').appendChild(t);setTimeout(()=>t.remove(),2350)
@@ -192,6 +188,7 @@ function selectTool(a){
 }
 function handle(cmd){
  const s=game,[a,k,j]=cmd.split(':'),i=Number(k),p=pals.find(v=>v.id===k)
+ if(choosing)return
  if(!['plot','all','draw','ship','claim','fish','equip','take','cook','give','talk'].includes(a))play('tap')
  memo=descriptions[a]||'经营结算'
  if(a==='ex'||a==='village'||a==='lake'){
@@ -220,7 +217,7 @@ function handle(cmd){
  info.seed=i;mode='seed';dismiss()
  if(info.slot!=null){let n=info.slot;info.slot=null;actionPlot(n,'seed')}
  redraw();return
- case 'close':play('close');dismiss();return
+ case 'close':info.slot=null;play('close');dismiss();return
  case 'talk':play('friend');world.react();show('pal',s.active);return
  case 'zoom':world.resize(world.zoom===1?1.18:1);redraw();return
  case 'clean':clean=!clean;redraw();return
@@ -243,7 +240,7 @@ function handle(cmd){
  save();let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));link.download='风铃谷存档-Lv'+s.lv+'-'+now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);return}
  case 'import':$('upload').click();return
  case 'reset':info.file=null;show('confirm');return
- case 'replace':game=info.file||load();level=game.lv;info.file=null;mode='';info.seed=0;info.wholeSeed=0;info.back=null;info.exchange=null;info.batch=1;info.freight=1;info.itinerary={};inStore=true;dismiss();audioState();changed();beginTrial();return
+ case 'replace':game=info.file||load();level=game.lv;info.file=null;mode='';info.seed=0;info.wholeSeed=0;info.back=null;info.slot=null;info.stand=null;info.cover=false;info.exchange=null;info.batch=1;info.freight=1;info.itinerary={};inStore=true;dismiss();audioState();changed();beginTrial();return
  case 'claim':{
  let {q,done}=qdata(s);if(!done)return
  s.coin+=q[4];s.star+=q[5];s.quest++
@@ -275,9 +272,10 @@ function handle(cmd){
  const planting=k==='plant',watering=k==='water'
  if(!planting&&!watering&&!['store','cash'].includes(k))return
  if(planting&&(!crops[id]||s.lv<crops[id].level))return
+ const limit=planting?plantingPlan(s,id).num:Infinity
  memo=planting?'全场播种':watering?'全场浇水':k==='cash'?'全场直供':'全场入库'
  for(let at=0;at<s.fields.length;at++){
-  if(planting){if(!s.fields[at]&&s.coin<cost(s,id))break;if(sow(s,at,id))total++}
+  if(planting){if(total>=limit)break;if(sow(s,at,id))total++}
   else if(watering){if(water(s,at,ts))total++}
   else {const h=harvest(s,at,k==='cash');if(h){total++;qty+=h.n;paid+=h.paid}}
  }
@@ -302,10 +300,7 @@ function handle(cmd){
  case 'goback':{
  const prev=info.back||[];info.back=null;if(prev[0])show(...prev);else dismiss();return}
  case 'assign':{
- if(!jobs[k]||!s.owned[j])return
- const ids=s.teams[k]
- if(ids.includes(j))ids.splice(ids.indexOf(j),1)
- else if(ids.length<2)ids.push(j)
+ if(page!=='crew'||k!==arg||!assign(s,k,j))return
  break}
  case 'tree':if(p&&s.owned[k]){if(page!=='crew')info.back=['pal',k];show('tree',k)}return
  case 'learn':if(!p||!learn(s,p,Number(j)))return
@@ -346,14 +341,14 @@ function handle(cmd){
  let n=p.rare?24:12;if(s.owned[k]||s.thread<n)return
  s.thread-=n;s.owned[k]=1;hero(s,k);play('rare');toast('结识了'+p.name,p.img);break}
  case 'give':{
- let id=Number(j)
- if(!s.owned[k]||!s.bag[id]||bondLv(s,k)>=5)return
- stock(s,id,-1);let plus=id===p.fav?3:1;s.bond[k]=Math.min(24,(s.bond[k]||0)+plus);hero(s,k).xp+=plus*6;count(s,'gift');play('friend');toast(`${p.name}收下了礼物 · 亲密 +${plus}`,p.img);changed();show('pal',k);return}
+ const gift=give(s,k,Number(j))
+ if(!gift)return
+ play('friend');toast(p.name+'收下了礼物'+(gift.plus?' · 亲密 +'+gift.plus:'')+(gift.xp?' · 成长 +'+gift.xp:''),p.img);changed();show('pal',k);return}
  default:show(a,k||'');return
  }
  update()
 }
-function signature(){let t=now(),d=calendar(game);return [game.day,d.night,!!shipReady(game),...pageTiles(game).map(a=>stage(a,t)),...game.work.map(a=>a.end<=t)].join('|')}
+function signature(){let t=now(),d=calendar(game);return [game.day,d.night,!!shipReady(game),(['whole','estate'].includes(page)?game.fields.reduce((n,a)=>n+(stage(a,t)===2),0):0),...pageTiles(game).map(a=>stage(a,t)),...game.work.map(a=>a.end<=t)].join('|')}
 function tick(){
  const s=game,t=now()
  if(choosing||document.hidden)return
@@ -400,13 +395,13 @@ function events(){
  if(!f.size||f.size>64000000)throw Error()
  let file=load(await f.text())
  for(let arr of [file.slots,file.decor])if(!Array.isArray(arr)||arr.length>8||arr.some(i=>i!=null&&(!Number.isInteger(i)||!decorList[i])))throw Error()
- if(!file.work.every(w=>items[w.id]?.needs&&Number.isFinite(w.end))||!file.owned.mugi||!Number.isInteger(file.day)||file.day<1||!Number.isInteger(file.quest)||file.quest<0||file.up.some(v=>v<0||v>3||!Number.isInteger(v)))throw Error()
+ if(!file.work.every(w=>items[w.id]?.needs&&Number.isFinite(w.end))||!file.owned[file.active]||!Number.isInteger(file.day)||file.day<1||!Number.isInteger(file.quest)||file.quest<0||file.up.some(v=>v<0||v>3||!Number.isInteger(v)))throw Error()
  if(Object.values(file.bag).some(v=>!Number.isSafeInteger(v)||v<0))throw Error()
  info.file=file;show('confirm')
  }catch{toast('无法读取，请使用风铃谷导出的 JSON 存档')}
  })
  document.addEventListener('keydown',e=>{
- if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
+ if(choosing||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
  sound.unlock()
  if(e.key==='Escape'){if(page)dismiss();else{clean=false;mode='';redraw()}return}
  if(page||clean)return

@@ -1,4 +1,4 @@
-import {setup,settle,perk,team,work,hero,validCrew} from './crew.js'
+import {levelXP,setup,settle,perk,team,work,hero,validCrew} from './crew.js'
 import {items,crops,recipes,pals,skills,series,missions} from './catalog.js'
 import {freshMarket,checkMarket} from './exchange.js'
 import {freshLake,checkLake} from './fishery.js'
@@ -25,7 +25,7 @@ function checkSave(a){
  const no=()=>{throw Error('存档数据不完整')}
  if(!obj(a)||![1,2,3].includes(a.version)||typeof a.name!=='string'||a.name.length>24||!num(a.lv,1,1000000)||!num(a.day,1)||!num(a.elapsed,0,DAY)||!num(a.quest,0,1e8)||!num(a.xp,0,1e9)||!['coin','star','thread','roll','goal'].every(k=>num(a[k])))no()
  if(!Array.isArray(a.fields)||(a.version===3?a.fields.length<6:![12,15,18].includes(a.fields.length))||!a.fields.every(v=>v===null||obj(v)&&num(v.id,0,crops.length-1)&&num(v.start,0,1e14)&&num(v.end,0,1e14)&&typeof v.wet==='boolean'))no()
- if(!dict(a.owned,safe)||!a.owned.mugi||!dict(a.record,safe)||!dict(a.counts,safe)||!dict(a.holiday,safe)||!dict(a.bag,safe)||!dict(a.bond,safe)||!dict(a.pool,v=>obj(v)&&num(v.dup)&&num(v.opened)&&num(v.miss)))no()
+ if(!dict(a.owned,safe)||!pals.some(p=>a.owned[p.id]>0)||!dict(a.record,safe)||!dict(a.counts,safe)||!dict(a.holiday,safe)||!dict(a.bag,safe)||!dict(a.bond,safe)||!dict(a.pool,v=>obj(v)&&num(v.dup)&&num(v.opened)&&num(v.miss)))no()
  if(Object.keys(a.bag).some(id=>!items[id]||String(+id)!==id))no()
  if(a.guests!==undefined&&!dict(a.guests,safe))no()
  if(!obj(a.options)||!['sfx','music','quality'].every(k=>typeof a.options[k]==='boolean')||!Number.isFinite(a.options.volume)||a.options.volume<0||a.options.volume>1)no()
@@ -73,7 +73,7 @@ export function load(raw){
    for(const p of Object.values(s.pool))p.miss=Math.min(89,9*p.miss)
  }
  s.welcomed=a.welcomed!==false
- if(!pals.some(p=>p.id===s.active))s.active='mugi'
+ if(!pals.some(p=>p.id===s.active))s.active=pals.find(p=>s.owned[p.id]>0).id
  }
  setup(s);advance(s)
  if(s.counts.cabin>2)throw Error('船舱数量无效')
@@ -187,17 +187,31 @@ function cost(s,i){return Math.round(crops[i].value*(1.56+.19*(1-scale(s)))*(1-r
 function fee(s,i,n=1){return Math.max(1,Math.round(items[i].fee*(1-rank(s,'mill')*.06)*(1-perk(s,'fuel',duration(s,i,n))/100)))}
 function duration(s,i,n=1){
  const sky=calendar(s).sky
- return Math.ceil(1000*items[i].time*(i<12?(sky==='wind'?.85:sky==='rain'?.95:1)*(1-s.up[0]*.02):(sky==='cloud'?.8:1)*(1+.86*(n-1))))
+ return Math.max(i<12?900000:1000,Math.ceil(1000*items[i].time*(i<12?(sky==='wind'?.85:sky==='rain'?.95:1)*(1-s.up[0]*.02):(sky==='cloud'?.8:1)*(1+.86*(n-1)))))
 }
 function time(s,i,n=1){
  const ms=duration(s,i,n)
- return Math.max(i<12?900:1,Math.round(ms/1000*(1-perk(s,i<12?'speed':'craft',ms)/100)))
+ return Math.max(i<12?900:1,Math.floor(ms/1000*(1-perk(s,i<12?'speed':'craft',ms)/100)))
 }
 function water(s,i,now=Date.now()){
  const a=s.fields[i];if(!a||a.wet)return false
  const ms=time(s,a.id)*1000,ids=team(s,'farm',duration(s,a.id))
- a.wet=true;a.start=now;a.end=now+ms;a.help=perk(s,'yield',0,ids)
- work(s,'farm',ms,ids);count(s,'water');return true
+ a.wet=true;a.start=now;a.end=now+ms;a.help=perk(s,'yield',ms,ids)
+ work(s,'farm',ms,ids,now);count(s,'water');return true
+}
+export function plantingPlan(s,id){
+ const unit=cost(s,id),empty=s.fields.filter(t=>!t).length
+ const free=id===0&&empty===s.fields.length&&s.coin<unit
+ const num=free?1:Math.min(empty,Math.floor(s.coin/unit))
+ return {unit,empty,num,free,total:free?0:num*unit}
+}
+export function give(s,k,id){
+ const p=pals.find(a=>a.id===k)
+ if(!p||!s.owned[k]||!s.bag[id]||!stock(s,id,-1))return null
+ const affection=id===p.fav?3:1,plus=Math.max(0,Math.min(24-(s.bond[k]||0),affection))
+ const h=hero(s,k),xp=Math.min(affection*6,Math.max(0,levelXP(12)-Math.ceil(h.xp)))
+ h.xp+=xp;s.bond[k]=(s.bond[k]||0)+plus;count(s,'gift')
+ return {plus,xp}
 }
 function sow(s,i,id){
  if(!crops[id]||s.fields[i]!==null||s.lv<crops[id].level)return false
@@ -246,7 +260,7 @@ export function cook(s,i,n=1){
  if(!enough(s,req)||s.coin<totalFee)return false
  const basis=(materialCost(s,req)+totalFee)/n
  const start=Date.now(),ms=time(s,i,n)*1000
- work(s,'mill',ms,team(s,'mill',duration(s,i,n)))
+ work(s,'mill',ms,team(s,'mill',duration(s,i,n)),start)
  consume(s,req);s.coin-=totalFee;count(s,'fuel',totalFee)
  s.work.push({id:i,start,end:start+ms,n,basis})
  return true

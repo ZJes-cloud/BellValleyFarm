@@ -157,7 +157,7 @@ function fleetAction(s,cmd,key,info){
  if(j!==p.bad||s.coin<p.charge||s.lv<p.lv||!consume(s,p.req))return false
  s.coin-=p.charge
  const n=Math.random()*100,bonus=n<p.bad?0:n<80?1:2,start=Date.now()
- const mates=work(s,'sail',p.seconds*1000)
+ const mates=work(s,'sail',p.seconds*1000,null,start)
  s.ship={route:i,start,end:start+p.seconds*1000,reward:p.quotes[bonus],cost:p.sum,stars:p.stamps*p.batch,bonus,captain:pals.find(p=>p.id===mates[0])?.model??999999}
  return '扬帆出发 · '+p.name
 }
