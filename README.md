@@ -1,10 +1,18 @@
-# 孢绒绒 · 风铃谷农场 3.2.1 ｜ 风铃钓场
+# 孢绒绒 · 风铃谷农场 3.3.0 ｜ 四季物语
 
 [下载 Windows 安装包](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValleySetup.exe)　·　[下载离线网页版](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValley.html)　·　[经营指南与模拟结果](handbook.md)　·　[伙伴系列](research.md)
 
 ![风铃谷实机画面](docs/farm.png)
 
 一款固定俯视角的 3D 种田经营试玩游戏。从 500 金币和 6 块农田开始，浇水后作物在 15–60 分钟内成熟。每页最多 18 块田，逐块开垦或升级。通过合作社回款，也可以做库存交易、钓鱼、烹饪、摆摊、远航和小镇共建。16 位孢绒绒各有五层技能树，开局只有选中的伙伴，默认待命，八个岗位均为空。每位伙伴同时只能在一个岗位，每岗最多两位。点「选择伙伴」安排待命伙伴。工作中随时可以下岗，回到待命名单后可立即在其他岗位上岗。
+
+## 四季物语
+
+点击上方的天气图标查看日历和未来三天的预报。现实 1 小时过 1 天，全年 365 天。新农场从 3 月 1 日开始，每天早上 08:00 换日。点击「预览四季」可切换风景，预览期间农场按原来的时间运行。
+
+作物浇水时锁定天气和季节。当季多收 10%，晴天多收 15%，反季少收 18%。播种页显示估产和净利。风雨会缩短生长期，雪天生长放慢，多云时工坊加快生产。小麦适合秋冬两季。开垦前可在田庄看剩余资金，以及按所选作物种满一轮的种费和缺口。
+
+![冬日农场实机](docs/winter.png)
 
 ## 风铃钓场
 
@@ -22,7 +30,7 @@
 
 ![图鉴中的伙伴与动作预览](docs/friend.png)
 
-[经营指南和 100 小时模拟](handbook.md) · [完整模拟样本](hundred.json) · [16 款模型一览](docs/pals.jpg)
+[经营指南和 100 小时模拟](handbook.md) · [百小时样本](hundred.json) · [全年样本](annual.json) · [16 款模型一览](docs/pals.jpg)
 
 ![伙伴排班](docs/crew.png)
 
@@ -43,19 +51,24 @@ npm ci
 node build.cjs
 node regression.cjs
 node care-test.cjs
+node year-test.cjs
+node economy-test.cjs
 node angling-test.cjs
 node catch-sim.cjs
 node rig-test.cjs
 node simulate.cjs
 node hundred.cjs
+node hundred.cjs --year
 node play.cjs
 node play-care.cjs
+node play-year.cjs
 node play-angler.cjs
 node staffing.cjs
 node responsive.cjs
 node win/build.cjs
 ```
 
+- climate.js 管理日历、天气和作物系数，season-art.js 管理农场与钓场的四季场景。在独立的 Blender 会话里通过 MCP 执行 season-models.py 可导出 season-models.json 和上级目录的 Windbell-Seasons.blend。
 - 构建产物为 game.html 和 win/BellValleySetup.exe。模拟使用可复现随机种子和虚拟时钟。play.cjs 在独立浏览器中执行实机回归，responsive.cjs 检查 9 种窗口尺寸。
 - catalog.js 管理物品和角色，logic.js 控制经济和存档，crew.js 控制技能树、岗位、精力和饱食度，walk.js 负责散步队伍和刷新时间。Windows 版沿用 %LOCALAPPDATA%\\BellValley\\PiroTrial，存档键为 bellvalley.farm.harvest.3，兼容 1.0 与 2.0 版。
 - 发布者在原 Windows 用户下同步调整 win/Launcher.cs 的两个版本属性，使用三段数字加末尾 .0，并同步页面版本。构建后运行 win/sign.ps1，再运行 win/test.ps1。测试脚本在隔离路径验证安装、更新、开机启动链接和卸载。给对应的 v主.次.修订 标签创建 GitHub 稳定发布，上传 BellValleySetup.exe 和 update.txt，以及可选的 BellValley.html。最后运行 win/test.ps1 remote 核验远端。

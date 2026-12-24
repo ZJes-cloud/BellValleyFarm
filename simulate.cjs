@@ -25,9 +25,9 @@ function check(){
  assert(s.heroes.mugi.energy<100);assert(!m.harvest(s,2))
  tick(s,40);assert(m.harvest(s,2));assert(!m.harvest(s,2))
  s.lv=12;s.coin=1e9
- for(let j=0;j<20;j++){
-  s.day=j+1
-  for(const c of m.crops){let d=m.time(s,c.id);assert(d>=900&&d<=3600)}
+ for(let j=0;j<365;j++){
+  const date={...s,day:j+1}
+  for(const c of m.crops){let d=m.time(date,c.id);assert(d>=900&&d<=3600)}
  }
  for(let j=6;j<10008;j++){let c=m.landPrice(s);assert(m.expand(s));assert(m.landPrice(s)>c);assert(m.pageTiles(s).length<=18)}
  assert.equal(reload(s).fields.length,10008)

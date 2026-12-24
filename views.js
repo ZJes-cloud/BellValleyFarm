@@ -1,8 +1,9 @@
+import {dateOf,cropClimate,festivals,inSeason} from './climate.js'
 import {hungry,giftsLeft,skillBlock,trainingBlock} from './crew.js'
 import {meals} from './catalog.js'
 import {pantry,chances,souvenir,returnChance} from './logic.js'
 import {jobOf,finish,jobs,theme,effects,hero,available,stats,levelXP,perk} from './crew.js'
-import {plantingPlan,baskets,pageTiles,landPrice,upgradePrice,forecast,odds} from './logic.js'
+import {expansionPlan,plantingPlan,baskets,pageTiles,landPrice,upgradePrice,forecast,odds} from './logic.js'
 import {standView} from './stand.js'
 import {series,pals,crops,items,recipes,fish,decorList,skills,upgrades,missions} from './catalog.js'
 import {KEY,DAY,weathers,seasons,load,calendar,mission,pet,bondLv,buff,need,price,cost,time,stock,enough,consume,count,stat,exp,roll,orderCoin,stage,water,sow,harvest,poolInfo,draw} from './logic.js'
@@ -13,6 +14,7 @@ import {fisheryView} from './fishery.js'
 import {factory,warehouse,seeds,dashboard,sail,rewardReady,shipReady} from './guild.js'
 import {quota,rank,materialCost} from './logic.js'
 const shapes={
+ snow:'<g stroke="#3d9abc" stroke-width="1.9"><path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M3 10l4-1-1-4M3 14l4 1-1 4M21 10l-4-1 1-4M21 14l-4 1 1 4"/></g>',
  sun:'<g stroke="#d9811f" stroke-width="1.9"><circle cx="12" cy="12" r="6.7" fill="#ffcd35"/><path d="M2 12H.9M23 12h-1M12 1v1m0 20v1M4 4l1.1 1.1M20 20l-1-1M4 20l1-1M20 4l-1 1"/></g><path d="M8.6 10Q9 8 11 8" stroke="#fff6bd"/>',
  rain:'<path fill="#bee7f5" d="M6 15a4 4 0 0 1 0-8 6 6 0 0 1 11 0 4 4 0 1 1 1 8Z"/><path stroke="#3c98e6" d="m7 18-1 3m6-3-1 3m6-3-1 3"/>',
  cloud:'<path fill="#fff" d="M6 18a5 5 0 0 1 0-10 6 6 0 0 1 11-1 5.5 5.5 0 1 1 1 11Z"/>',
@@ -70,25 +72,27 @@ function whole(s,info){
  <div class="row flow">${act('bulk:store','入库 '+ready+' 块','',!ready)}${act('bulk:cash','直供结款 '+ready+' 块','gold',!ready)}</div><small>这次选择只用于本次全场收成。直供的作物不进仓库。</small></div>
  <div class="paper gcol"><h3>二、所有空田播种</h3>
  <div class="jobnav">${crops.filter(a=>a.level<=s.lv).map(a=>act('wholeSeed:'+a.id,img(a.img)+a.name,'tiny '+(a.id===id?'gold':'mild'))).join('')}</div>
- <small>空田 ${empty} 块 · ${c.name}每块 ${unit} 金 · 按田号顺序播种至资金用尽</small>
+ <small>今天浇水${inSeason(c,calendar(s).season)?"当季 +":"反季 "}${cropClimate(c,s.day).percent}% · 空田 ${empty} 块 · ${c.name}每块 ${unit} 金 · 按田号顺序播种至资金用尽</small>
  ${act('bulk:plant:'+id,free?'免费补种 1 块胡萝卜':'播种 '+num+' 块　'+money(total),'full',!num)}</div>
  <div class="paper gcol"><h3>三、所有干田浇水</h3>
  <small>依田号分配伙伴精力，精力用完后剩余农田照常浇水，无伙伴加成。</small>${act('bulk:water','浇水 '+dry+' 块','full',!dry)}</div></div>`
 }
-function estate(s){
+function estate(s,info){
+ const seed=info.planSeed??info.wholeSeed??info.seed??0,budget=expansionPlan(s,seed)
  const tiles=pageTiles(s),start=s.page*18,b=baskets(s)
  return `<div class="gcol">
  <div class="between flow">${pager(s,true)}${act('expand','开垦第 '+(s.fields.length+1)+' 块　'+money(landPrice(s)),'gold',s.coin<landPrice(s))}</div>
- <div class="gmetrics">${[['本页成熟',tiles.filter(t=>stage(t)===2).length+' / '+tiles.length],['全场成熟',pageTiles(s).filter(t=>stage(t)===2).length+' / '+s.fields.length],['下块开垦价',landPrice(s)+' 金']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+ ${budget.after>=0?`<small class="${budget.short?'loss':'good'}">开垦后余 ${budget.after} 金 · 全场种一轮${crops[seed].name}需 ${budget.reserve} 金${budget.short?'，还差 '+budget.short+' 金':''}</small>`:''}
+ <div class="gmetrics">${[['本页成熟',tiles.filter(t=>stage(t)===2).length+' / '+tiles.length],['全场成熟',s.fields.filter(t=>stage(t)===2).length+' / '+s.fields.length],['下块开垦价',landPrice(s)+' 金']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
  ${s.fields.length>36?`<div class="row">跳至第 <input id="jump" type="number" min="1" max="${Math.ceil(s.fields.length/18)}" value="${s.page+1}"> 页 ${act('jump','前往','tiny mild')}</div>`:''}
  <div class="paper between flow"><div><b>${s.coop?'合作社直供':'仓库自营'}</b><p class="hint">${s.coop?'全场收获直接结款，返还种费并按产量分红。':'全场收获入库，可加工、交单、摆摊或择机出售。'}</p></div>${act('consign',s.coop?'切回入库':'改为直供','tiny gold')}</div>
- <small class="good">丰收礼　${b.stars?`本日已收 ${b.current}/${b.need} 块 · 达标自动领 ${b.stars} 心星`:"今日 20 心星已领完"} · ${rem(s.anchor+DAY-s.elapsed)} 后重置</small>
+ <small class="good">丰收礼　${b.stars?`本日已收 ${b.current}/${b.need} 块 · 达标自动领 ${b.stars} 心星`:"今日 5 心星已领完"} · ${rem(s.anchor+DAY-s.elapsed)} 后重置</small>
  <small>每页 18 块，开垦逐块涨价。每升一级，均产 +0.105 份，直供基础利润 +12.5%，本茬生效。总面积越大，单块净利越薄。</small>
  ${s.fields.length>18?act('whole','全场管理 · 跨页播种、浇水、收获','full gold'):''}
  <div class="farmlist">${tiles.map((a,j)=>{
   const i=start+j,t=s.tiers[i],v=upgradePrice(s,i),fc=a&&forecast(s,a,t)
   return `<div class="paper">${img(a?crops[a.id].img:'foods13')}<b>#${i+1}　Lv.${t}</b><small>${!a?'待播种':!a.wet?'待浇水':stage(a)===2?'可收获':rem(a.end)}</small>
-  <small>${!a?'升级后持续增产':`约 ${fc.qty.toFixed(2)} 份 · 直供净利 ${fc.profit.toFixed(1)}`}</small>${act('improve:'+i,v?'升级　'+money(v):'满级','tiny full',!v||s.coin<v)}</div>`
+  <small>${!a?'升级后持续增产':`${fc.climate.local?"当季 +":"反季 "}${fc.climate.percent}% · 约 ${fc.qty.toFixed(2)} 份 · 直供净利 ${fc.profit.toFixed(1)}`}</small>${act('improve:'+i,v?'升级　'+money(v):'满级','tiny full',!v||s.coin<v)}</div>`
  }).join('')}</div></div>`
 }
 const effectDesc=(s,key)=>Object.entries(effects).filter(([k,v])=>v[3]===key).map(([k,v])=>v[0]+' +'+perk(s,k,['farm','mill','sail'].includes(key)?3600000:0)+'%').join(' · ')
@@ -192,7 +196,7 @@ function hudHtml(s,mode,id,clean,zoom){
  let empty=pageTiles(s).filter(t=>!t).length,ripe=pageTiles(s).filter(t=>stage(t)===2).length,toWater=pageTiles(s).filter(t=>t&&!t.wet&&stage(t)!==2).length
  let info=mode==='seed'?`${itm(id)}${crops[id].name} ${money(cost(s,id))}${act('all','本页播种 '+empty,'',!empty)}`:mode==='water'?`可浇水 ${toWater} 块${act('all','本页浇水','',!toWater)}`:mode==='harvest'?`已成熟 ${ripe} 块${act('consign',s.coop?'直供':'入库','tiny mild')}${act('all','本页收获','',!ripe)}`:''
  return `${farmHUD(s)}${btn('home',`<div class="face">${img(p.img)}<b>Lv. ${s.lv}</b></div><div><div class="farmname">${esc(s.name)}</div>${bar(s.xp/need(s))}</div>`,'profile',false,'农场档案')}
- <div class="cap">${btn('calendar',`${svg(d.night?'moon':d.sky)}<div><b>${seasons[d.season]} · ${d.day} 日</b><small id="clock">${d.hour}</small></div>`,'weather',false,'四季日历')}
+ <div class="cap">${btn('calendar',`${svg(d.night?'moon':d.sky)}<div><b>${seasons[d.season]} ${d.month}/${d.day}</b><small id="clock">${d.hour}</small></div>`,'weather',false,'四季日历')}
  ${btn('market',`${img(8)}${s.coin>=10000?(s.coin/10000).toFixed(1)+'万':s.coin.toLocaleString('zh-CN')}<span>+</span>`,'wallet',false,'金币 · 去集市出售')}
  ${btn('orders',`${img(9)}${s.star}<span>+</span>`,'wallet',false,'心星 · 做心愿单获取')}${round('settings','gear','设置与存档')}</div>
  ${btn('quest',`${img(done?6:5)}<div><strong>${q[0]}</strong><small>${done?'<span>领取奖励</span>':q[1]}　<span>${label}</span></small>${bar(ratio)}</div>${svg('right')}`,'quest '+(done?'claim':''))}
@@ -219,7 +223,7 @@ function panel(s,type,arg,info){
  case 'mill':return wrap('风车工坊',11,factory(s,key,info),balance)
 
  case 'whole':return wrap('全场管理',2,whole(s,info),balance)
- case 'estate':return wrap('田庄管理',0,estate(s),balance)
+ case 'estate':return wrap('田庄管理',0,estate(s,info),balance)
  case 'crew':return wrap('伙伴排班','piro0',roster(s,key,info))
  case 'tree':return wrap(pals.find(p=>p.id===key).name,7,growth(s,pals.find(p=>p.id===key),info))
  case 'box':{
@@ -273,21 +277,35 @@ function panel(s,type,arg,info){
  return wrap('风铃手记',5,`<div class="col"><div class="banner" style="background-image:url(${art('meadow')})">${img(p.img)}<div><p>第 ${s.quest+1} 封信</p><h2>${q[0]}</h2></div></div>${card(`<p class="desc">${q[7]}</p><div class="between" style="margin:14px 0 8px"><h3>${q[1]}</h3><span>${label}</span></div>${bar(ratio)}<div class="row" style="margin-top:15px">奖励 ${money(q[4])}${money(q[5],9)}</div>`)}${act(done?'claim':q[6],done?'领取奖励':'去完成',done?'gold':'')}</div>`)
  }
  case 'calendar':{
- const f=['雏菊野餐会','河灯夜游会','丰收大集','初雪赠礼节'][d.season],goal=[0,20,2,12][d.season],qty=[6,3,6,2][d.season]
- return wrap('四季日历','foods8',`<div class="col">${card(`<h3>第 ${s.day} 天 · ${seasons[d.season]} ${d.day} 日 ${svg(d.sky)} ${weathers[d.sky][0]}</h3><p class="desc">${weathers[d.sky][1]}。距离下一个交易日还有 ${rem(s.anchor+DAY-s.elapsed)}。</p><p class="hint">现实 6 小时为一天，每季 5 天。离线期间农场继续运行，作物成熟后不会枯萎。</p>`)}${card(`<h3>${f}</h3><div class="hint">每一季可参加一次，获得 100 金币和 8 颗心星。</div><div class="between">${resource(s,{[goal]:qty})}${act('festival',s.holiday[Math.floor((s.day-1)/5)]?'已参加':'送去会场','gold',!!s.holiday[Math.floor((s.day-1)/5)]||s.bag[goal]<qty||!s.bag[goal])}</div>`)}${card(`<h3>接下来的三天</h3>${[1,2,3].map(i=>{let a=calendar({...s,day:s.day+i});return `<div class="between" style="margin-top:10px"><span>${seasons[a.season]} ${a.day} 日　${weathers[a.sky][0]}</span><span class="hint">${weathers[a.sky][1]}</span></div>`}).join('')}`)}</div>`)
+ const [f,goal,qty]=festivals[d.season],claimed=s.holiday[d.festivalKey]
+ const next=s.anchor+DAY-s.elapsed
+ const bonus=cropClimate({season:d.season},s.day).percent
+ return wrap('四季日历','foods8',`<div class="col almanac q${d.season}">
+ <div class="paper season-top">
+ <div class="between"><div><small>第 ${d.year} 年 · ${seasons[d.season]}季</small><h2>${d.month} 月 ${d.day} 日　${svg(d.sky)} ${weathers[d.sky][0]}</h2></div>${act('scenery:'+d.season,'预览四季','tiny')}</div>
+ <p>${weathers[d.sky][1]}。</p>
+ <small>${rem(next)} 后换日 · 距${seasons[(d.season+1)%4]}季还有 ${rem(next+(d.seasonLeft-1)*DAY)}</small>
+ </div>
+ ${card(`<h3>当季作物　<span class="good">+${bonus}%</span></h3>
+ <div class="crop-line">${crops.filter(c=>inSeason(c,d.season)).map(c=>`<span>${itm(c.id)}${c.name}</span>`).join('')}</div>
+ <p class="hint">当季增产 10%，晴天增至 15%。反季减产 18%，直供净利同步调整。以浇水当天为准，雨天也要浇水。</p>`)}
+ ${card(`<h3>接下来的三天</h3>${[1,2,3].map(i=>{let a=dateOf(s.day+i);return `<div class="outlook"><b>${seasons[a.season]} ${a.month}/${a.day}</b><span>${svg(a.sky)} ${weathers[a.sky][0]}</span><small>${weathers[a.sky][1]}</small></div>`}).join('')}`)}
+ ${card(`<h3>${f}</h3><p class="hint">本季参加一次可得 100 金币和 8 颗心星。</p><div class="between">${resource(s,{[goal]:qty})}${act('festival',claimed?'已参加':'送去会场','gold',!!claimed||!(s.bag[goal]>=qty))}</div>`)}
+ <p class="hint">现实 1 小时 = 游戏 1 天。每天早上 08:00 换日，全年 365 天，2 月有 28 天。3、6、9、12 月初换季。离线时日期照常推进，成熟作物会一直等你收获。</p></div>`)
  }
  case 'home':
  return wrap('草莓小屋',p.img,`<div class="col"><div class="banner" style="background-image:url(${art('meadow')})">${img(p.img)}<div><h2>${esc(s.name)}</h2><p>Lv. ${s.lv}　${s.xp} / ${need(s)} 经验</p></div></div>${bar(s.xp/need(s))}${card(`<div class="row"><input type="text" maxlength="7" id="rename" value="${esc(s.name)}">${act('rename','改名','tiny')}</div>`)}${card(`<div class="between"><span>收获 ${stat(s,'harvest')} 次</span><span>交付 ${stat(s,'order')} 单</span><span>发现 ${stat(s,'kinds')} / 12 种作物</span></div><p class="hint">同行伙伴 ${p.name} · ${skillText(s,p)}</p>`)}<div class="middle">${act('calendar','日历')}${act('quest','手记','gold')}${act('fish','去钓鱼','mild')}</div></div>`)
  case 'help':
  return wrap('农场手册',7,`<div class="col">${[
  ['第一天','初始 500 金、6 块田。先收三块熟田，再种一茬小麦凑够 3 份做面包，交一份心愿单。其余可在交易所分批卖掉或留给远航。点左侧经营厅查看当班任务和收支。'],
- ['田庄管理','顶部农田按钮可逐块开垦、升级、翻页。作物须浇水，15–60 分钟成熟。雨天也要浇水。换种丰收加成 +12 点，零头累计。可在田庄切换直供和入库。'],
+ ['四季日历','每过现实 1 小时，游戏推进一天。每天 08:00 换日，一年 365 天。点上方天气查看未来三天的预报，也可以预览其他季节的景色。'],
+ ['田庄管理','顶部农田按钮可逐块开垦、升级、翻页。作物须浇水，15–60 分钟成熟。以浇水当天为准，当季增产 10%（晴天 15%），反季减产 18%。换种丰收加成 +12 点，零头累计。可在田庄切换直供和入库。'],
  ['风铃谷交易所','每 30 分钟换价。进货基础溢价 25%，伙伴最高减 3 个百分点，卖出扣 12% 服务费，连续大量出货会压低单价。持仓按平均成本记账，点报价可看走势和卖出盈亏。'],
  ['限时摆摊','每天有两次摆摊机会。在经营厅选三种商品，按客人的要求交货。快闪摊单价更高，留给你的时间也更短。'],
  ['航海与共建','给船队备货，交运费，按天气决定是否投保。船印可扩舱。码头、商会和温室分别强化钓鱼、售货和收成，工程还会解锁巡游。'],
  ['养成','经营厅里有六种职业执照，达标后付学费即可永久提升效率。升级后给伙伴加点，八种工作各能指派两名伙伴。'],
  ['收获与播种','点成熟作物就能收获。点空地选种，选好后可连续点空地播种。底栏前三个工具都有批量操作，限当前页，干种子不计时。'],
- ['收入和心星','本日累计收获达首次收获时田地总数的 1、3、6 倍，自动发放 4、6、10 心星。心愿单也有心星。工坊能把原料变成成品，批量制作更省时。市场缺货时直接卖原材料也许更划算。点日历看节庆。'],
+ ['收入和心星','本日累计收获达首次收获时田地总数的 1、2、3 倍，分别自动发放 2、1、2 颗心星，每个游戏日最多 5 颗。心愿单也有心星。工坊能把原料变成成品，批量制作更省时。市场缺货时直接卖原材料也许更划算。点日历看节庆。'],
  ['招待来客','心愿单里每天有两张来客委托，交付两份作物。每次回礼包含至少 3 颗心星和金币，换日再来。'],
  ['散步与喂养','同行伙伴和最多两位已结识伙伴每隔 1 至 2 小时换一轮散步。点地图上的伙伴或图鉴，可喂工坊餐点、送礼。饱食不足 20 时无法工作和升级，每位伙伴每天可收三份礼物，本地午夜重置。亲密到 18 后有机会收到绒心莓或月铃梨。'],
  ['给伙伴送礼','盲盒可用心星开启。给伙伴送东西提升亲密，伙伴默认待命，手动上岗后技能生效。每人限一岗，随时可下岗，休息 6 小时回满。盲盒屋可查概率与保底。'],
@@ -296,7 +314,7 @@ function panel(s,type,arg,info){
  ['操作与保存','数字 1–7 切换底栏，空格执行批量操作，Esc 退出工具或弹窗。进度自动存在当前浏览器，换设备、更新版本前请先到设置导出存档。']
  ].map(([k,v])=>card(`<h3>${k}</h3><p class="desc">${v}</p>`)).join('')}${act('close','回农场')}</div>`)
  case 'settings':
- return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.2.1　风铃钓场 · 非官方试玩版</p></div>`)
+ return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.3.0　四季物语 · 非官方试玩版</p></div>`)
  case 'confirm':
  return wrap('确认更换存档',5,`<div class="col">${card(info.file?`将导入 ${esc(info.file.name)}，等级 ${info.file.lv}。当前农场进度会被覆盖。`:'重新开始将清空本机当前的农场进度与伙伴收藏。')}<div class="middle">${act('export','先导出','mild')}${act('settings','取消')}${act('replace','确认覆盖','pink')}</div></div>`)
  case 'fish':return wrap('风铃钓场',13,fisheryView(s,key,info),balance)

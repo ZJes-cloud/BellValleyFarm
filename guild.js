@@ -1,5 +1,5 @@
 import {work,team,perk,theme,effects,support} from './crew.js'
-import {forecast} from './logic.js'
+import {forecast,seasons} from './logic.js'
 import {items,recipes,crops,pals,meals} from './catalog.js'
 import {pet,exp,bondLv,count,consume,price,enough,stat,rank,fee,quota,cost,time,stage,calendar,materialCost,faceValue,multiply,DAY} from './logic.js'
 import {change,ask} from './exchange.js'
@@ -26,9 +26,9 @@ const LEVELS=[
 ]
 const skillFees=[95,460,1420,3910]
 const dailies=s=>[
- ['plant','播下种子',4,'seed',2],['fish','钓到小鱼',4,'fish',2],
- [s.day%2?'order':'care',s.day%2?'交付心愿单':'送礼、喂养或招待来客',2,s.day%2?'orders':'pals',2],
- [s.day%3?'craft':'voyages',s.day%3?'取出工坊成品':'完成航运',s.day%3?2:1,s.day%3?'mill':'sail',4]
+ ['plant','播下种子',4,'seed',1],['fish','钓到小鱼',4,'fish',1],
+ [s.day%2?'order':'care',s.day%2?'交付心愿单':'送礼、喂养或招待来客',2,s.day%2?'orders':'pals',1],
+ [s.day%3?'craft':'voyages',s.day%3?'取出工坊成品':'完成航运',s.day%3?2:1,s.day%3?'mill':'sail',2]
 ]
 const rewardReady=s=>dailies(s).some(([key,,n],i)=>!s.counts['daily_award'+i]&&s.counts['daily_'+key]>=n)
 const shipReady=s=>s.ship&&Date.now()>=s.ship.end
@@ -80,6 +80,7 @@ function guildAction(s,cmd){
   return def[1]+'升到 '+(r+1)+' 级 · 心星 +'+(r+1)
  }
  if(op==='daily'){
+  if(!Number.isInteger(+k)||String(+k)!==k)return false
   const task=dailies(s)[+k]
   if(!task||!(s.counts['daily_'+task[0]]>=task[2])||s.counts['daily_award'+k])return false
   count(s,'daily_award'+k);s.star+=task[4];exp(s,8+task[4])
@@ -103,7 +104,7 @@ function plan(s,i,info){
  const standard=1.14+i*.08+.03*rank(s,'skipper')
  const per=standard+perk(s,'sail',seconds*1000)/100
  const income=Math.round(value*per+toll*batch*.52)
- const bad=calendar(s).sky==='rain'?25:15
+ const bad=['rain','snow'].includes(calendar(s).sky)?25:15
  const premium=Math.ceil(income*.085)
  const insured=!!info.cover
  const charge=freight+(insured?premium:0)
@@ -199,14 +200,14 @@ function factory(s,key,info){
 }
 function seeds(s,info){
  const last=s.soil[info.slot],d=calendar(s)
- return `<div class="gcol">${line(`<small>${last!=null?'上茬是'+items[last].name+'。':'按本页空田估算。'}浇水才生长 · 轮作 +12 点</small>`+mini('market','看行情'))}
+ return `<div class="gcol">${line(`<small>${last!=null?'上茬是'+items[last].name+'。':'按本页空田估算。'}${seasons[d.season]}季 · 轮作 +12 点，浇水锁定当日收成系数</small>`+mini('market','看行情'))}
  <div class="grid four vseeds">${crops.map(c=>{
  const sample=info.slot??s.fields.findIndex((x,i)=>i>=s.page*18&&i<(s.page+1)*18&&!x)
- const {qty,profit}=forecast(s,{id:c.id,rotate:s.soil[sample]!=null&&s.soil[sample]!==c.id},s.tiers[sample])
- const v=price(s,c.id),f=cost(s,c.id),due=time(s,c.id),tag=last!=null&&last!==c.id?'轮作':c.season===d.season?'当季':''
- return `<div class="tilecard ${s.lv<c.level?'lock':''}">${img(c.img)}${tag?'<span class="badge">'+tag+'</span>':''}<h3>${c.name}</h3><b class="duration">${fmt(due)}</b>
+ const {qty,profit,climate}=forecast(s,{id:c.id,rotate:s.soil[sample]!=null&&s.soil[sample]!==c.id},s.tiers[sample])
+ const v=price(s,c.id),f=cost(s,c.id),due=time(s,c.id),tag=climate.local?'当季 +'+climate.percent+'%':'反季 '+climate.percent+'%'
+ return `<div class="tilecard ${s.lv<c.level?'lock':''}">${img(c.img)}${tag?'<span class="badge '+(climate.local?'season-in':'season-out')+'">'+tag+'</span>':''}<h3>${c.name}</h3><b class="duration">${seasons[c.season]}${seasons[c.secondSeason]||""}种 · ${fmt(due)}</b>
  <small>约 ${qty.toFixed(2)} 份 · 市价 ${v}</small><small>预计净利 ${plus(s.coop?profit:qty*v-f)}</small>${BTN('choose:'+c.id,c.level>s.lv?'Lv. '+c.level:coin(f)+' 选种','full '+(info.seed===c.id?'gold':''),s.lv<c.level)}</div>`
- }).join('')}</div><p class="hint">${s.coop?"签约直供，收获即结款。":"按当前集市卖价估计，未计大宗压价。"}按单块田估算，零头滚入同种作物的下次收成。浇水后 15–60 分钟成熟，出勤精力和收获时节会影响实际结果。</p></div>`
+ }).join('')}</div><p class="hint">${s.coop?"签约直供，收获即结款。":"按当前集市卖价估计，未计大宗压价。"}按单块田估算，零头滚入同种作物的下次收成。浇水后 15–60 分钟成熟，伙伴精力影响产量。反季减产 18%，浇水后跨季不变。</p></div>`
 }
 
 export {factory,warehouse,seeds,dashboard,guildAction,rewardReady,shipReady,sail,fleetAction,plan}

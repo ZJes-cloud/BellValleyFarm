@@ -1,3 +1,4 @@
+import {landscapeColors} from './season-art.js'
 import {waterfront} from './harbor.js'
 import {T,group,put,ball,cyl,box,rod,rock,flower,leaf,bake,cos,sin,pi,tor,decor,soil,plant} from './models.js'
 import {landscape,spots} from './land.js'
@@ -13,13 +14,18 @@ export function makeWorld(canvas,arch,fx,ready){
  const sun=put(scene,new T.DirectionalLight(0xffebca,2.02),-9,16,6)
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-17,right:17,bottom:-17,top:17,near:.1,far:41});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.018;sun.shadow.bias=-.00021;sun.shadow.radius=3
  const fill=put(scene,new T.HemisphereLight(0xfff8f3,0xffd8bc,1.75))
- const {rotor,ground,water,shore}=landscape(scene,arch)
+ const {rotor,ground,water,shore,all,roofs}=landscape(scene,arch)
  const forest=new T.Group()
  for(let side of [-1,1])for(let k=0;k<5;k++)for(let i=-4;i<=4;i++){
  let x=i*3.14+.65*sin(k*4),z=side*(14.8+k*3.45+1.35*cos(x*.76))
  for(let j=0;j<6;j++)ball(forest,[0x417d37,0x599836,0x78b844,0x7da435,0x9cc940,0xafd14a][j],x+1.19*sin(j*2),.62+j*.49+sin(i*7+k),z+.95*cos(j*2),2.2-j*.123,1.74-j*.057,1.97-j*.11,8)
  }
  const canopy=bake(forest);canopy.castShadow=false;scene.add(canopy)
+ const recolor=landscapeColors(scene,[all,canopy],[
+  [-2.65,0,-4.88,1.04,.22],[2.64,0,-4.88,.82,-.32],[-5.6,0,6.38,.93,.24],[5.55,0,6.32,1.11,-.23],
+  [-8.68,0,-.59,1.19,.4],[9.43,0,3.85,1.1,-.54]
+ ],ground,roofs)
+ let current=0
  let W,H,D,scale=1,zoom=1,ratio=0,sleep=false
  const ctx=fx.getContext('2d'),pos=new T.Vector3()
  function screen(x,y,z){pos.set(x,y,z).project(camera);return [(pos.x+1)*W*.5,(1-pos.y)*H*.5]}
@@ -111,7 +117,9 @@ export function makeWorld(canvas,arch,fx,ready){
  const mesh=put(scene,(props[id]??=decor(id)).clone(),XZ[k][0],0,XZ[k][1]);mesh.rotation.y=XZ[k][0]>0?-.33:.33;furniture[k]={mesh,id};update=true
  }
  weather=sky;dim=night
- ground.material.color.set([0xffffff,0xd9ffcb,0xffcd85,0xe5efff][season]);sun.intensity=(weather==='rain'?1.02:weather==='cloud'?1.51:2.04)-.8*dim;sun.color.set(dim?0xaaaaff:weather==='rain'?0xd1eeff:0xffefda)
+ current=season
+ if(recolor(season,water.material.color))update=true
+ sun.intensity=(weather==='rain'?1.02:weather==='cloud'||weather==='snow'?1.51:2.04)-.8*dim;sun.color.set(dim?0xaaaaff:weather==='rain'||season===3?0xd1eeff:0xffefda)
  fill.intensity=1.84-dim*.41;fill.color.set(dim?0xa3beff:0xfffbff)
  if(update)renderer.shadowMap.needsUpdate=true
  }
@@ -140,13 +148,19 @@ export function makeWorld(canvas,arch,fx,ready){
  let n=(t*.36+i*.37)%1,[x,y]=screen(-10.7+Math.sin(i*11.3)*.82,-.131,5.15+Math.sin(i*19)*.4)
  ctx.beginPath();ctx.ellipse(x,y,(.57*n+.12)*scale,(.28*n+.07)*scale,0,0,pi*2);ctx.strokeStyle='rgba(217,255,248,'+(1-n)*.75+')';ctx.lineWidth=1.5;ctx.stroke()
  }
- if(weather==='rain'){
+ if(!quiet.matches&&weather==='rain'){
  ctx.beginPath();for(let [x,y] of rain){let q=(x-t*.09%1+1)%1*W,b=(y+t*.75)%1*H;ctx.moveTo(q,b);ctx.lineTo(q+4,b-14)}ctx.strokeStyle='#d9faf790';ctx.lineWidth=1.55;ctx.stroke()
  }
- for(let [x,y,v] of wind){
+ if(!quiet.matches&&weather==='snow'){
+ ctx.fillStyle='#fffffff0';ctx.beginPath()
+ for(const [x,y] of rain){const a=(x+t*.014)%1*W+9*sin(t+y*29),b=(y+t*(.04+.045*x))%1*H;ctx.moveTo(a+2,b);ctx.arc(a,b,1+2*x,0,2*pi)}
+ ctx.fill()
+ }
+ if(!quiet.matches)for(let [x,y,v] of wind){
  let a=((x+t*(.004+v*.008)*(weather==='wind'?4:1))%1)*W,b=((y+t*.017)%1)*H+sin(t*.8+v*46)*22
- ctx.fillStyle=dim?'#fff68bca':v>.78?'#ffbfd0bb':'#fffad7be'
- ctx.beginPath();ctx.ellipse(a,b,v>.78?4:1.8,v>.78?2:1.7,t*1.5+x*31,0,6.29);ctx.fill()
+ ctx.fillStyle=[v>.32?'#ffaccdeb':'#fff8eecc','#fff277dd',v>.42?'#ff7c19e0':'#ffca30cd','#ffffff96'][current]
+ const leaf=current===0||current===2
+ ctx.beginPath();ctx.ellipse(a,b,leaf?3+v*2:2,leaf?1+1.6*v:2,t*1.5+x*31,0,6.29);ctx.fill()
  }
  for(let j=sparkles.length-1;j>=0;j--){
  let s=sparkles[j],u=(t-s.t/1000)*1.15

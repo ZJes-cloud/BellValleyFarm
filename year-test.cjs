@@ -1,0 +1,86 @@
+const assert=require('node:assert/strict'),es=require('esbuild')
+const mod={exports:{}}
+new Function('module',es.buildSync({stdin:{contents:['logic','climate','catalog','crew','exchange','guild','fishery','walk'].map(m=>`export * from './${m}.js'`).join('\n'),resolveDir:__dirname},platform:'node',bundle:true,format:'cjs',write:false}).outputFiles[0].text)(mod)
+const m=mod.exports,H=3600000
+let t=new Date(2026,1,1,12,0,0).getTime(),u=.999
+Date.now=()=>t;Math.random=()=>u
+const fresh=(id='mugi')=>{const s=m.load();assert(m.startWith(s,id));return s}
+const reload=s=>m.load(JSON.stringify(s))
+const wait=(s,h)=>{t+=Math.round(h*H);m.advance(s)}
+const near=(a,b)=>assert(Math.abs(a-b)<.000001,a+' vs '+b)
+
+
+assert.equal(m.DAY,H)
+let s=fresh()
+assert.equal(m.calendar(s).hour,'08:00')
+s.roll=2;s.delivered=1;s.counts.daily_harvest=1
+t+=H-1;assert.equal(m.advance(s),0);assert.equal(m.calendar(s).hour,'07:59')
+assert.equal(s.counts.daily_harvest,1)
+t++;assert.equal(m.advance(s),1);assert.equal(s.day,2)
+assert.equal(s.counts.daily_harvest,undefined);assert.equal(s.roll+s.delivered,0)
+assert.equal(m.calendar(s).hour,'08:00')
+const skies=new Set(),dates=new Set(),yr=Array(4).fill(0)
+for(let i=1;i<=365*4;i++){
+ const d=m.dateOf(i)
+ assert.deepEqual(m.dateOf(i),d)
+ assert.equal(d.season,Math.floor(d.month%12/3)===0?3:Math.floor(d.month/3)-1)
+ const stamp=[d.year,d.month,d.day].join('/')
+ assert(!dates.has(stamp));dates.add(stamp)
+ assert(d.day>=1&&d.day<=m.months[d.month-1])
+ assert(m.crops.some(c=>c.level===1&&m.inSeason(c,d.season)))
+ if(d.sky==='snow')assert.equal(d.season,3)
+ assert(m.weathers[d.sky]);skies.add(d.sky)
+ if(i<=365)yr[d.season]++
+ assert.notEqual(m.dateOf(i+d.seasonLeft).festivalKey,d.festivalKey)
+ assert.equal(m.dateOf(i+d.seasonLeft-1).festivalKey,d.festivalKey)
+ if(i%365===0)assert.deepEqual([d.month,d.day],[2,28])
+}
+assert.deepEqual(yr,[92,92,91,90]);assert.equal(skies.size,5)
+assert.equal(m.dateOf(306).year,1);assert.equal(m.dateOf(307).year,2)
+assert.equal(m.dateOf(306).festivalKey,m.dateOf(307).festivalKey)
+assert.equal(m.time({...s,day:2},3),1275)
+assert.equal(m.time({...s,day:3},3),1425)
+assert.equal(m.time({...s,day:4},12),Math.floor(m.time({...s,day:1},12)*.8))
+const snow=Array.from({length:90},(_,i)=>276+i).find(i=>m.dateOf(i).sky==='snow')
+assert.equal(m.time({...s,day:snow},3),1620)
+assert.equal(m.time({...s,day:snow},11),3600)
+assert.equal(m.time({...s,day:2},0),900)
+s=fresh()
+assert(m.sow(s,2,0))
+const spring=m.forecast(s,s.fields[2])
+near(spring.qty,2.3)
+wait(s,91.99)
+assert.equal(m.stage(s.fields[2]),0)
+assert(m.water(s,2))
+assert.equal(s.fields[2].waterDay,92)
+const bound=m.forecast(s,s.fields[2])
+assert(bound.climate.local)
+wait(s,.4);s=reload(s)
+assert.equal(s.day,93)
+assert.deepEqual(m.forecast(s,s.fields[2]),bound)
+const off=m.forecast(s,{id:0})
+near(off.qty,1.64);near(off.profit/spring.profit,.82/1.15)
+const saved=reload(s),sold=m.harvest(saved,2,true)
+assert.equal(sold.n,Math.floor(bound.qty))
+near(sold.paid+saved.change,s.fields[2].paid+bound.profit*(.6+.4*sold.n/bound.qty))
+const picked=m.harvest(s,2,false)
+near(picked.n+s.carry[0],bound.qty)
+assert(!m.harvest(s,2));assert(m.sow(s,2,0));assert(m.water(s,2))
+wait(s,365)
+s=reload(s)
+assert.equal(s.day,458)
+const second=m.harvest(s,2,false)
+near(second.n+picked.n+s.carry[0],bound.qty+off.qty)
+s=fresh();delete s.dayMs
+for(const a of s.fields)if(a)delete a.waterDay
+s.elapsed=4*H;s.holiday[0]=1
+t+=5*H
+s=reload(s)
+assert.equal(s.day,2);assert.equal(s.dayMs,H);assert.equal(s.elapsed,H/2)
+assert.equal(s.holiday[m.calendar(s).festivalKey],1)
+assert.equal(s.fields[0].waterDay,2)
+assert.equal(m.calendar(s).hour,'20:00')
+t+=H*3;s=reload(s);assert.equal(s.day,5);assert.equal(reload(s).day,5)
+assert.throws(()=>reload({...s,elapsed:H}))
+s.fields[0].waterDay=6;assert.throws(()=>reload(s))
+console.log('PASS 1h days, 1460 dates, weather, all-season starter crops, migration, watering dates, harvest, payout and offline rollover')

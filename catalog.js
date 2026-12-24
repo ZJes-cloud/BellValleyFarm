@@ -23,10 +23,10 @@ export const pals=[
 ].map(([id,set,name,model,skill,fav,say,story,rare=false])=>({id,set,name,model,skill,fav,say,story,rare,img:'piro'+model}))
 // Field clock starts only on watering. Stable item IDs.
 export const crops=[
- ['胡萝卜',1,15,12,4,0],['草莓',1,22,18,6,0],['小麦',1,18,15,5,2],['番茄',1,25,21,7,1],
+ ['胡萝卜',1,15,12,4,0],['草莓',1,22,18,6,0],['小麦',1,18,15,5,2,3],['番茄',1,25,21,7,1],
  ['薰衣草',2,30,25,8,0],['南瓜',3,40,34,10,2],['蓝莓',4,34,29,9,1],['甜玉米',4,28,24,8,1],
  ['向日葵',5,42,36,11,1],['蜜桃',6,46,40,12,0],['葡萄',7,52,45,14,2],['星月百合',8,60,52,16,3]
-].map(([name,level,minutes,value,xp,season],id)=>({name,level,minutes,time:minutes*60,cost:Math.round(value*1.56),value,xp,season,id,img:'foods'+id}))
+].map(([name,level,minutes,value,xp,season,secondSeason],id)=>({secondSeason,name,level,minutes,time:minutes*60,cost:Math.round(value*1.56),value,xp,season,id,img:'foods'+id}))
 export const recipes=[
  ['草莓果酱',1,480,126,{1:3},'foods14',16],['风车面包',1,240,83,{2:3},'foods15',12],
  ['田园热汤',1,720,139,{0:2,3:2},'icons11',19],['晚安香露',2,1200,193,{4:3},'extra6',29],

@@ -7,14 +7,14 @@ import {freshMarket,checkMarket} from './exchange.js'
 import {freshLake,checkLake,restoreLake} from './fishery.js'
 export {price} from './exchange.js'
 export const KEY='bellvalley.farm.harvest.3'
-export const DAY=21600000
-export const seasons=['春','夏','秋','冬']
-export const weathers={sun:['晴','当季丰收加成额外 +15 点'],rain:['雨','浇水时生长提速 5%'],wind:['风','浇水时生长提速 15%'],cloud:['云','工坊新配方耗时减少 20%']}
+import {DAY,calendar,cropClimate,festivals} from './climate.js'
+export {DAY,calendar,weathers,seasons} from './climate.js'
+const OLD_DAY=21600000
 const pick=list=>list[Math.floor(Math.random()*list.length)]
 const init=()=>({
- version:3,name:'孢绒绒农场',coin:500,star:0,welcomed:false,thread:0,lv:1,xp:0,day:1,elapsed:0,saved:Date.now(),
+ version:3,dayMs:DAY,name:'孢绒绒农场',coin:500,star:0,welcomed:false,thread:0,lv:1,xp:0,day:1,elapsed:0,saved:Date.now(),
  active:'mugi',owned:{mugi:1},bond:{},pool:{},bag:{},record:{},counts:{},orders:[],quest:0,up:[0,0,0,0],decor:[],slots:[],work:[],
- fields:[1,2,null,3,0,null].map((id,i)=>id==null?null:{id,paid:crops[id].cost,rotate:false,start:i===3?0:Date.now()-3600000,end:i===3?0:Date.now()-1,wet:i!==3,help:0}),
+ fields:[1,2,null,3,0,null].map((id,i)=>id==null?null:{id,paid:crops[id].cost,rotate:false,start:i===3?0:Date.now()-3600000,end:i===3?0:Date.now()-1,wet:i!==3,waterDay:i===3?undefined:1,help:0}),
  page:0,tiers:Array(6).fill(1),carry:{},change:0,dust:0,heroes:{},teams:{},manualCrew:false,coop:false,
  anchor:Date.now(),purse:500,ledger:{income:0,outlay:0,rows:[]},delivered:0,town:[0,0,0],soil:Array(6).fill(null),ship:null,market:freshMarket(),lake:freshLake(),basis:{},
  walk:null,guests:{},options:{music:true,sfx:true,quality:true,volume:.5},holiday:{},roll:0,goal:0
@@ -26,7 +26,7 @@ function checkSave(a){
  const dict=(x,valid)=>obj(x)&&Object.keys(x).every(k=>/^[a-zA-Z0-9_-]{1,64}$/.test(k)&&!(k in Object.prototype)&&valid(x[k]))
  const safe=x=>num(x)
  const no=()=>{throw Error('存档数据不完整')}
- if(!obj(a)||![1,2,3].includes(a.version)||typeof a.name!=='string'||a.name.length>24||!num(a.lv,1,1000000)||!num(a.day,1)||!num(a.elapsed,0,DAY)||!num(a.quest,0,1e8)||!num(a.xp,0,1e9)||!['coin','star','thread','roll','goal'].every(k=>num(a[k])))no()
+ if(!obj(a)||![1,2,3].includes(a.version)||typeof a.name!=='string'||a.name.length>24||!num(a.lv,1,1000000)||!num(a.day,1)||(a.dayMs!==undefined&&a.dayMs!==DAY)||!num(a.elapsed,0,a.dayMs===DAY?DAY-1:OLD_DAY-1)||!num(a.quest,0,1e8)||!num(a.xp,0,1e9)||!['coin','star','thread','roll','goal'].every(k=>num(a[k])))no()
  if(!Array.isArray(a.fields)||(a.version===3?a.fields.length<6:![12,15,18].includes(a.fields.length))||!a.fields.every(v=>v===null||obj(v)&&num(v.id,0,crops.length-1)&&num(v.start,0,1e14)&&num(v.end,0,1e14)&&typeof v.wet==='boolean'))no()
  if(!dict(a.owned,safe)||!pals.some(p=>a.owned[p.id]>0)||!dict(a.record,safe)||!dict(a.counts,safe)||!dict(a.holiday,safe)||!dict(a.bag,safe)||!dict(a.bond,safe)||!dict(a.pool,v=>obj(v)&&num(v.dup)&&num(v.opened)&&num(v.miss)&&
  (v.guarantee===undefined||typeof v.guarantee==='boolean')&&(v.focus===undefined||typeof v.focus==='string')&&
@@ -40,7 +40,7 @@ function checkSave(a){
  for(const arr of [a.decor,a.slots])if(!Array.isArray(arr)||arr.length>8||!arr.every(n=>n===null||num(n,0,7)))no()
  if(a.version===3){
  if(!num(a.page,0,Math.ceil(a.fields.length/18)-1)||!Array.isArray(a.tiers)||a.tiers.length!==a.fields.length||!a.tiers.every(t=>num(t,1,5))||!num(a.dust)||typeof a.coop!=='boolean'||!dict(a.carry,n=>Number.isFinite(n)&&n>=0&&n<1)||!(a.change>=0&&a.change<1&&Number.isFinite(a.change))||!validCrew(a))no()
- if(!a.fields.every(v=>!v||((v.help===undefined||num(v.help,0,18))&&(v.wet?v.end>=v.start:!v.start&&!v.end))))no()
+ if(!a.fields.every(v=>!v||((v.waterDay===undefined||v.wet&&num(v.waterDay,1,a.day))&&(v.help===undefined||num(v.help,0,18))&&(v.wet?v.end>=v.start:!v.start&&!v.end))))no()
  }
  if(a.version>=2){
  if(!num(a.anchor,0,1e14)||!num(a.purse)||!num(a.delivered,0,10)||!checkMarket(a.market)||!checkLake(a.lake))no()
@@ -78,6 +78,15 @@ export function load(raw){
    }
    for(const p of Object.values(s.pool))p.miss=Math.min(89,9*p.miss)
  }
+ if(a.dayMs===undefined){
+   // Bring legacy offline time up to date at its original rate, then keep the fractional hour.
+   const legacyFestival=!!s.holiday[Math.floor((s.day-1)/5)]
+   const oldDay=s.day
+   advanceClock(s,Date.now(),OLD_DAY)
+   s.elapsed=Math.floor(s.elapsed*DAY/OLD_DAY)
+   if(legacyFestival&&Math.floor((s.day-1)/5)===Math.floor((oldDay-1)/5))s.holiday[calendar(s).festivalKey]=1
+ }
+ for(const a of s.fields)if(a?.wet)a.waterDay??=s.day
  s.welcomed=a.welcomed!==false
  if(!pals.some(p=>p.id===s.active))s.active=pals.find(p=>s.owned[p.id]>0).id
  }
@@ -86,12 +95,6 @@ export function load(raw){
  if(!s.orders.length)s.orders=[{who:7,needs:{0:2,1:2}},{who:2,needs:{2:3}},{who:12,needs:{12:1}}]
  for(let o of s.orders)if(!o.coin)Object.assign(o,reward(o.needs))
  return s
-}
-export function calendar(s){
- const season=Math.floor((s.day-1)/5)%4,day=(s.day-1)%5+1
- const sky=['sun','wind','rain','cloud','sun','rain','sun','wind','cloud','wind','cloud','sun','rain','sun','wind','sun','cloud','wind','rain','sun'][(s.day-1)%20]
- let min=(480+Math.floor(s.elapsed/DAY*1440))%1440,hh=Math.floor(min/60)
- return {season,day,sky,night:hh>=20||hh<5,hour:String(hh).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
 }
 export function count(s,key,n=1){s.counts[key]=(s.counts[key]||0)+n
  if(['gift','feed','welcome'].includes(key))s.counts.daily_care=(s.counts.daily_care||0)+n
@@ -122,10 +125,13 @@ export function exp(s,n){
 export function advance(s,now=Date.now()){
  if(s.welcomed)walkers(s,now)
  for(const h of Object.values(s.heroes))settle(h,now)
+ return advanceClock(s,now,DAY)
+}
+function advanceClock(s,now,period){
  const delta=Math.max(0,now-s.anchor)
  const total=s.elapsed+delta
- const days=Math.floor(total/DAY)
- s.elapsed=total%DAY
+ const days=Math.floor(total/period)
+ s.elapsed=total%period
  s.anchor=Math.max(now,s.anchor)
  if(days>0){s.day+=days;s.roll=0;s.delivered=0;for(const key of Object.keys(s.counts))if(key.startsWith("daily_"))delete s.counts[key]}
  return days
@@ -155,6 +161,12 @@ export function stock(s,id,n=1,unit=0,source=''){
 }
 export const enough=(s,req)=>Object.entries(req).every(([id,n])=>(s.bag[id]||0)>=n)
 export const consume=(s,req)=>{if(!enough(s,req))return false;for(let [id,n] of Object.entries(req))stock(s,id,-n);return true}
+export function claimFestival(s){
+ const {season,festivalKey}=calendar(s),[,id,n]=festivals[season]
+ if(s.holiday[festivalKey]||!consume(s,{[id]:n}))return false
+ s.holiday[festivalKey]=1;s.coin+=100;s.star+=8;exp(s,18)
+ return true
+}
 export const materialCost=(s,req)=>Object.entries(req).reduce((v,[id,n])=>v+n*(s.basis[id]||0),0)
 export const faceValue=req=>Object.entries(req).reduce((v,[id,n])=>v+n*items[id].value,0)
 export const multiply=(req,t)=>Object.fromEntries(Object.entries(req).map(([k,n])=>[k,n*t]))
@@ -174,7 +186,7 @@ export const orderCoin=(s,o)=>Math.round(o.coin*(1+buff(s,'order')/100))
 
 function stage(tile,now=Date.now()){return !tile?-1:!tile.wet?0:now>=tile.end?2:now-tile.start>(tile.end-tile.start)*.32?1:0}
 const pageTiles=s=>s.fields.slice(s.page*18,s.page*18+18)
-const scale=s=>.12+.88*(6/s.fields.length)**.30
+const scale=(s,area=s.fields.length)=>.12+.88*(6/area)**.30
 function landPrice(s){
  const n=s.fields.length
  return Math.round(22+16*n**.91+1.55*n**1.05)
@@ -191,11 +203,18 @@ function improve(s,i){
  if(!price||s.coin<price||!Number.isInteger(i)||i<0||i>=s.fields.length)return false
  s.coin-=price;s.tiers[i]++;count(s,'improve');return true
 }
-function cost(s,i){return Math.round(crops[i].value*(1.56+.19*(1-scale(s)))*(1-rank(s,'farm')*.02))}
+function cost(s,i,area=s.fields.length){return Math.round(crops[i].value*(1.56+.19*(1-scale(s,area)))*(1-rank(s,'farm')*.02))}
+export function expansionPlan(s,id){
+ const area=s.fields.length+1,unit=cost(s,id,area),reserve=area*unit
+ const after=s.coin-landPrice(s)
+ return {area,unit,reserve,after,short:Math.max(0,reserve-after)}
+}
 function fee(s,i,n=1){return Math.max(1,Math.round(items[i].fee*(1-rank(s,'mill')*.06)*(1-perk(s,'fuel',duration(s,i,n))/100)))}
 function duration(s,i,n=1){
  const sky=calendar(s).sky
- return Math.max(i<12?900000:1000,Math.ceil(1000*items[i].time*(i<12?(sky==='wind'?.85:sky==='rain'?.95:1)*(1-s.up[0]*.02):(sky==='cloud'?.8:1)*(1+.86*(n-1)))))
+ if(i>=12)return Math.max(1000,Math.ceil(1000*items[i].time*(sky==='cloud'?.8:1)*(1+.86*(n-1))))
+ const speed={wind:.85,rain:.95,snow:1.08}[sky]??1
+ return Math.min(3600000,Math.max(900000,Math.ceil(1000*items[i].time*speed*(1-s.up[0]*.02))))
 }
 function time(s,i,n=1){
  const ms=duration(s,i,n)
@@ -204,7 +223,7 @@ function time(s,i,n=1){
 function water(s,i,now=Date.now()){
  const a=s.fields[i];if(!a||a.wet)return false
  const ms=time(s,a.id)*1000,ids=team(s,'farm',duration(s,a.id))
- a.wet=true;a.start=now;a.end=now+ms;a.help=perk(s,'yield',ms,ids)
+ a.wet=true;a.waterDay=s.day;a.start=now;a.end=now+ms;a.help=perk(s,'yield',ms,ids)
  if(ids.length)a.helpers=support(s,ids,a.end,'speed',duration(s,a.id)-ms,a.help)
  work(s,'farm',ms,ids,now);count(s,'water');return true
 }
@@ -258,19 +277,19 @@ function sow(s,i,id){
  count(s,'plant');count(s,'seedCost',c);return true
 }
 function chance(s,a){
- const d=calendar(s)
- return Math.min(85,s.up[3]*4+s.town[2]*3+(a.help??perk(s,'yield',duration(s,a.id)))+(a.rotate?12:0)+(crops[a.id].season===d.season?(d.sky==='sun'?25:10):0))
+ return Math.min(85,s.up[3]*4+s.town[2]*3+(a.help??perk(s,'yield',duration(s,a.id)))+(a.rotate?12:0))
 }
 function forecast(s,a,tier=1){
  const k=scale(s),boost=chance(s,a)/100
- const qty=1.55+.45*k+.105*(tier-1)+boost
+ const climate=cropClimate(crops[a.id],a.waterDay??s.day)
+ const qty=(1.55+.45*k+.105*(tier-1)+boost)*climate.factor
  const profit=crops[a.id].minutes*.40*k*(1+.125*(tier-1)+.65*boost+.035*rank(s,'farm'))
- return {qty,profit}
+ return {qty,profit:profit*climate.factor,climate}
 }
 export function baskets(s){
  const target=s.counts.daily_area||s.fields.length
  const index=s.counts.daily_basket||0
- return {index,current:s.counts.daily_harvest||0,need:target*([1,3,6][index]||6),stars:[4,6,10][index]||0}
+ return {index,current:s.counts.daily_harvest||0,need:target*([1,2,3][index]||3),stars:[2,1,2][index]||0}
 }
 function harvest(s,i,direct=s.coop){
  const a=s.fields[i];if(stage(a)!==2)return null

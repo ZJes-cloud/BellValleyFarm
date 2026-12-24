@@ -1,6 +1,7 @@
+import {cropClimate} from './climate.js'
 import {walkers} from './walk.js'
 import {hungry,train,giftDate} from './crew.js'
-import {feed} from './logic.js'
+import {feed,claimFestival} from './logic.js'
 import {loadPals} from './piro.js'
 import {startWith,assign,work,jobs,learn,hero,stats} from './crew.js'
 import {plantingPlan,give,pageTiles,expand,landPrice,improve} from './logic.js'
@@ -54,6 +55,7 @@ function visitList(s){
 }
 
 const $=id=>document.getElementById(id),sound=window.FarmAudio,play=n=>sound.play(n),now=()=>Date.now()
+let preview=-1
 let game,world,mode='',page='',arg='',clean=false,level,fishStop,stamp='',last=now(),savedAt=0,skyKey='',inStore=true
 const info={seed:0,series:series[0].id,last:null,file:null,save:true}
 function restore(){
@@ -80,7 +82,7 @@ function floater(i,str){
 const style=(v,w=0,h=0)=>`style="left:${v[0]}px;top:${v[1]}px;${w?`width:${w}px;height:${h}px;`:''}"`
 function targets(){
  const s=game,scale=world.scale
- if(clean){$('targets').innerHTML='';world.bindSpots([]);return}
+ if(clean||preview>=0){$('targets').innerHTML='';world.bindSpots([]);return}
  let html=''
  function spot(a,x,y,z,w,h,l,ic,offset=0){
  let center=world.screen(x,y,z),pin=world.screen(x+offset,0,z)
@@ -115,12 +117,16 @@ function audioState(){
 }
 function sync(){
  const s=game,d=calendar(s),ts=now()
- info.visit=visitList(s);info.walkers=walkers(s);world.sync({walkers:info.walkers,walkSeed:s.walk.route,tiles:pageTiles(s).map(a=>a?{id:a.id,stage:stage(a,ts),wet:a.wet}:{}),model:pet(s).model,town:s.town,route:s.ship?shipReady(s)?2:1:0,decos:s.slots,night:d.night,sky:d.sky,quality:s.options.quality,season:d.season})
+ info.visit=visitList(s);info.walkers=walkers(s);world.sync({walkers:info.walkers,walkSeed:s.walk.route,tiles:pageTiles(s).map(a=>a?{id:a.id,stage:stage(a,ts),wet:a.wet}:{}),model:pet(s).model,town:s.town,route:s.ship?shipReady(s)?2:1:0,decos:s.slots,night:d.night,sky:d.sky,quality:s.options.quality,season:d.season,...(preview>=0?{night:false,sky:preview===3?'snow':'sun',season:preview}:{})})
  let key=[d.sky,d.night].join()
  if(skyKey!==key){skyKey=key;audioState()}
 }
+
+function tour(){
+ return `<div class="season-tour"><strong>四季预览</strong>${seasons.map((name,i)=>`<button data-a="scenery:${i}" aria-pressed="${preview===i}">${name}</button>`).join('')}<button data-a="leaveTour">返回农场</button></div>`
+}
 function redraw(){
- world.highlight(-1);sync();$('hud').innerHTML=hudHtml(game,mode,info.seed,clean,world.zoom);targets();$('hover').style.display='none'
+ world.highlight(-1);sync();$('hud').innerHTML=preview>=0?tour():hudHtml(game,mode,info.seed,clean,world.zoom);targets();$('hover').style.display='none'
  stamp=signature()
 }
 function changed(){
@@ -194,6 +200,14 @@ function selectTool(a){
 function handle(cmd){
  const s=game,[a,k,j]=cmd.split(':'),i=Number(k),p=pals.find(v=>v.id===k)
  if(choosing)return
+ // Resolve a new game day even when a click arrives just ahead of the UI timer.
+ if(now()-s.anchor+s.elapsed>=DAY){
+  tick()
+  if(['festival','welcome','guildact','fleet','ship','cook','shop'].includes(a)&&!info.stand?.live)return toast('已换日，请核对更新后的内容')
+ }
+ if(a==='scenery'&&Number.isInteger(i)&&i>=0&&i<4){dismiss();mode='';preview=i;redraw();world.react();return}
+ if(a==='leaveTour'){preview=-1;redraw();return}
+ if(preview>=0)return
  if(!['plot','all','draw','ship','claim','fish','equip','take','cook','give','talk'].includes(a))play('tap')
  memo=descriptions[a]||'经营结算'
  if(a==='ex'||a==='village'||a==='lake'){
@@ -222,7 +236,7 @@ function handle(cmd){
  case 'cancel':mode='';redraw();return
  case 'choose':
  if(!crops[i]||s.lv<crops[i].level)return
- info.seed=i;mode='seed';dismiss()
+ info.planSeed=info.seed=i;mode='seed';dismiss()
  if(info.slot!=null){let n=info.slot;info.slot=null;actionPlot(n,'seed')}
  redraw();return
  case 'close':info.slot=null;play('close');dismiss();return
@@ -251,7 +265,7 @@ function handle(cmd){
  save();let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(s)],{type:'application/json'}));link.download='风铃谷存档-Lv'+s.lv+'-'+now()+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);return}
  case 'import':$('upload').click();return
  case 'reset':info.file=null;show('confirm');return
- case 'replace':game=info.file||load();level=game.lv;info.file=null;mode='';info.seed=0;info.wholeSeed=0;info.back=null;info.slot=null;info.stand=null;info.cover=false;info.exchange=null;info.batch=1;info.freight=1;info.itinerary={};inStore=true;dismiss();audioState();changed();beginTrial();return
+ case 'replace':game=info.file||load();level=game.lv;info.file=null;mode='';info.planSeed=info.seed=info.wholeSeed=0;info.back=null;info.slot=null;info.stand=null;info.cover=false;info.exchange=null;info.batch=1;info.freight=1;info.itinerary={};inStore=true;dismiss();audioState();changed();beginTrial();return
  case 'claim':{
  let {q,done}=qdata(s);if(!done)return
  s.coin+=q[4];s.star+=q[5];s.quest++
@@ -259,9 +273,8 @@ function handle(cmd){
  exp(s,8);play('quest');toast(`手记奖励 · 金币 +${q[4]}　心星 +${q[5]}`,5)
  dismiss();mode='';break}
  case 'festival':{
- let goal=[0,20,2,12][calendar(s).season],req={[goal]:[6,3,6,2][calendar(s).season]},season=Math.floor((s.day-1)/5)
- if(s.holiday[season]||!enough(s,req))return
- consume(s,req);s.holiday[season]=1;s.coin+=100;s.star+=8;exp(s,18);play('quest');toast('节庆回礼 · 100 金币和 8 颗心星',6);break}
+ if(!claimFestival(s))return
+ play('quest');toast('节庆回礼 · 100 金币和 8 颗心星',6);break}
  case 'roll':if(s.roll>=2){if(s.coin<15)return toast('换单需要 15 金币');s.coin-=15}s.roll++;roll(s,i);break
  case 'ship':{
  let o=s.orders[i];if(!o||!enough(s,o.needs)||s.delivered>=quota(s))return
@@ -276,7 +289,7 @@ function handle(cmd){
  play('ready');toast(items[o.id].name+' ×'+o.n+' 已放入背包',items[o.id].img);break}
 
 
- case 'wholeSeed':if(crops[i]&&s.lv>=crops[i].level){info.wholeSeed=i;show('whole','',true)}return
+ case 'wholeSeed':if(crops[i]&&s.lv>=crops[i].level){info.planSeed=info.wholeSeed=i;show('whole','',true)}return
  case 'bulk':{
  if(page!=='whole')return
  let total=0,qty=0,paid=0,ts=Date.now(),id=Number(j)
@@ -284,6 +297,7 @@ function handle(cmd){
  if(!planting&&!watering&&!['store','cash'].includes(k))return
  if(planting&&(!crops[id]||s.lv<crops[id].level))return
  const limit=planting?plantingPlan(s,id).num:Infinity
+ if(planting)info.planSeed=id
  memo=planting?'全场播种':watering?'全场浇水':k==='cash'?'全场直供':'全场入库'
  for(let at=0;at<s.fields.length;at++){
   if(planting){if(total>=limit)break;if(sow(s,at,id))total++}
@@ -382,10 +396,10 @@ function tick(){
  const next=Math.floor(t/1800000),newPeriod=period!==next;period=next
  if(days){
  const d=calendar(s)
- toast(seasons[d.season]+'季第 '+d.day+' 日 · '+weathers[d.sky][0]+'　心愿单额度已恢复',5)
+ toast(seasons[d.season]+'季 '+d.month+' 月 '+d.day+' 日 · '+weathers[d.sky][0]+'　心愿单额度已恢复',5)
  info.visit=visitList(s);save()
  }
- if(days&&['orders','calendar','visit','sail','guild','seed','mill'].includes(page)||newPeriod&&['market','guild','mill','bag','seed','town'].includes(page))show(page,arg,true)
+ if(days&&['orders','calendar','visit','sail','guild','seed','mill','stand'].includes(page)||newPeriod&&['market','guild','mill','bag','seed','town'].includes(page))show(page,arg,true)
  if(signature()!==stamp){
 
  redraw()
@@ -408,7 +422,8 @@ function events(){
  if(!el||e.pointerType==='touch')return
  const id=+el.dataset.a.split(':')[1],t=game.fields[id],h=$('hover'),r=el.getBoundingClientRect()
  world.highlight(id%18)
- h.textContent=!t?mode==='seed'?'播种'+crops[info.seed].name:'点击播种':crops[t.id].name+' · '+(stage(t)===2?'点击收获':(t.wet?'已浇水':'点击浇水')+' · 丰收 +'+chance(game,t)+' 点')
+ const climate=t&&cropClimate(crops[t.id],t.waterDay??game.day)
+ h.textContent=!t?mode==='seed'?'播种'+crops[info.seed].name:'点击播种':crops[t.id].name+' · '+(stage(t)===2?'点击收获':(t.wet?'已浇水':'点击浇水')+' · 丰收 +'+chance(game,t)+' 点')+' · '+(climate.local?'当季 +':'反季 ')+climate.percent+'%'
  h.style.cssText=`display:block;left:${Math.max(80,Math.min(innerWidth-80,r.x+r.width/2))}px;top:${r.y-14}px`
  })
  $('targets').addEventListener('pointerout',()=>{world.highlight(-1);$('hover').style.display='none'})
@@ -428,8 +443,8 @@ function events(){
  document.addEventListener('keydown',e=>{
  if(choosing||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return
  sound.unlock()
- if(e.key==='Escape'){if(page)dismiss();else{clean=false;mode='';redraw()}return}
- if(page||clean)return
+ if(e.key==='Escape'){if(preview>=0)return handle('leaveTour');if(page)dismiss();else{clean=false;mode='';redraw()}return}
+ if(page||clean||preview>=0)return
  if(e.code==='Space'){e.preventDefault();batch()}
  else if(/^[1-7]$/.test(e.key))handle(['seed','water','harvest','bag','market','mill','build'][+e.key-1])
  })

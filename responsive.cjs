@@ -1,8 +1,9 @@
+const assert=require('node:assert/strict')
 const pw=require("playwright"),path=require('path'),fs=require('fs'),{pathToFileURL}=require('url');
 (async()=>{
 const b=await pw.chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--enable-unsafe-swiftshader']});
 try{
-const p=await b.newPage({viewport:{width:390,height:844}});p.on('pageerror',e=>console.log(e.message));
+const p=await b.newPage({viewport:{width:390,height:844}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.goto(pathToFileURL(path.resolve('game.html')).href); await p.waitForSelector("body.on",{timeout:20000});
 
 await p.addStyleTag({content:'*{animation:none!important;transition:none!important}'})
@@ -10,7 +11,8 @@ await p.waitForTimeout(420)
 await p.evaluate(()=>document.querySelector('.goFarm')?.click())
 await p.waitForTimeout(300)
 for(let [width,height] of [[320,568],[390,844],[768,1024],[844,390],[1024,768],[1366,768],[1024,600],[320,620],[768,768]]){
-await p.setViewportSize({width,height}); await p.waitForTimeout(105);
+await p.setViewportSize({width,height}); await p.waitForFunction(()=>document.querySelector('#fx').width===innerWidth)
+await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
 const data=await p.evaluate(()=>{
  const q=s=>[...document.querySelectorAll(s)],a=s=>document.querySelector(s)?.click(),click=n=>a('#hud [data-a="'+n+'"]')
  function hud(){
@@ -38,7 +40,10 @@ const data=await p.evaluate(()=>{
 });
 fs.writeFileSync('qa'+width+'x'+height+'.json',JSON.stringify(data,null,2))
 console.log(width,height,'HUD',JSON.stringify([data.main.hit,data.main.over]),'tool',JSON.stringify(data.tool.hit),'zoom',JSON.stringify(data.zoom.hit),'ztool',JSON.stringify(data.ztool.hit),'overflow',JSON.stringify(data.out))
+assert.deepEqual(data.out,{})
+for(const part of ['main','tool','zoom','ztool'])assert.deepEqual(data[part].hit,[],part+' contains unreachable controls')
 if(!process.argv[2]&&[390,320,768,844].includes(width))await p.screenshot({path:width+'x'+height+'.jpg',quality:74})
 }
+assert.deepEqual(errors,[])
 }finally{await b.close()}
 })()

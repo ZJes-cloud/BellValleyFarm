@@ -4,19 +4,8 @@ import {pals} from './catalog.js'
 import {calendar} from './logic.js'
 import shore from './riverbank.json'
 
-// The Blender collections use the same world coordinates and colour space as the farm.
-function collection(key){
- const [p,n,colors,i]=shore[key],geo=new T.BufferGeometry(),vc=new Float32Array(p.length)
- let index=0
- for(const [count,r,g,b] of colors)for(let j=0;j<count;j++){vc[index++]=r;vc[index++]=g;vc[index++]=b}
- geo.setAttribute('position',new T.Float32BufferAttribute(p.map(x=>x/1000),3))
- geo.setAttribute('normal',new T.Float32BufferAttribute(n.map(x=>x/1000),3))
- geo.setAttribute('color',new T.BufferAttribute(vc,3))
- geo.setIndex(i)
- const o=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.91}))
- o.castShadow=o.receiveShadow=true
- return o
-}
+import {collection as loadMesh,landscapeColors} from './season-art.js'
+const collection=key=>loadMesh(shore,key)
 function forest(){
  const g=new T.Group()
  let seed=74
@@ -141,7 +130,8 @@ function create(){
  Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,near:.4,far:32})
  sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.018
  const river=put(scene,water()),beds=put(scene,lotus())
- put(scene,forest());put(scene,collection('pier'))
+ const recolor=landscapeColors(scene,[put(scene,forest())],[[-4.62,.56,.29,.69,.34],[5.68,.24,-1.54,.93,-.3]])
+ put(scene,collection('pier'))
  const bridge=put(scene,collection('bridge'),3.34,0,-3.95)
  const mill=put(scene,collection('mill'),4.72,0,-3.9)
  const wheel=put(scene,collection('wheel'),3.17,1,-2.44)
@@ -202,7 +192,7 @@ function create(){
   shade.visible=!!pet
   const fast=!!s.lake.spot
   bridge.visible=!fast;wheel.visible=mill.visible=fast
-  river.material.uniforms.tint.value.set(fast?0x2679de:0x28b2de)
+  stamp=''
   renderer.shadowMap.enabled=s.options.quality
   function resize(){
    const W=Math.max(1,host.clientWidth),H=Math.max(1,host.clientHeight),ratio=W/H
@@ -221,8 +211,13 @@ function create(){
   let jump=0
   function draw(now,cast,gauging){
    const d=calendar(s),night=d.night,wet=d.sky==='rain'
-   if(stamp!==d.sky+night){
-    stamp=d.sky+night
+   if(stamp!==d.sky+night+d.season){
+    stamp=d.sky+night+d.season
+    if(recolor(d.season))renderer.shadowMap.needsUpdate=true
+    const palette=fast?[0x2679de,0x137ece,0x2b89ac,0x5e99d9]:[0x28b2de,0x20bdc6,0x54bec3,0x78c5e6]
+    river.material.uniforms.tint.value.set(palette[d.season])
+    beds.visible=d.season!==3
+    for(const o of rain)o.scale.set(wet?.008:.032,wet?.086:.032,wet?.008:.032)
     sun.color.set(night?0x95aeff:0xffedc7)
     sun.intensity=night?1.25:wet?1.34:2.02
     sky.color.set(night?0xbcc4ff:0xfff8f3)
@@ -249,12 +244,12 @@ function create(){
     o.visible=!cast||j%2===0
    }
    for(let j=0;j<rain.length;j++){
-    const o=rain[j];o.visible=wet
-    if(wet)o.position.set((j*13.14)%16-8,4-(t*5+j*.29)%4,cos(j*5.8)*4)
+    const o=rain[j];o.visible=wet||d.sky==='snow'
+    if(o.visible)o.position.set((j*13.14)%16-8,4-(t*(wet?5:.62)+j*.29)%4,cos(j*5.8)*4)
    }
    for(let j=0;j<insects.length;j++){
     const o=insects[j]
-    o.visible=!wet
+    o.visible=!wet&&d.season!==3
     o.position.set(sin(j*1.4)*7+.23*sin(t+j),.35+.32*sin(j*5+t*1.1),cos(j*1.72)*3)
     o.scale.setScalar((night?.049:.032)*(.5+.5*sin(t*2+j)))
    }

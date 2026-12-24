@@ -110,7 +110,9 @@ function setup(s){
 function support(s,ids,until,key,base=0,points=0){
  const split=(skill,total)=>{
   if(!total)return ids.map(()=>0)
-  const weights=ids.map(id=>perk(s,skill,0,[id]))
+  // Eligibility was checked for this job's duration. A one-hour check here
+  // would transfer the share of a short-shift helper to the wrong partner.
+  const weights=ids.map(id=>individualBonus(s,skill,id))
   const sum=weights.reduce((a,b)=>a+b,0)
   const first=sum?Math.round(total*weights[0]/sum):total
   return [first,total-first]
@@ -235,14 +237,15 @@ function team(s,job,ms=0){
   return available(h)+1e-7>=debit&&canFinish(h,debit,ms)&&h.shifts.every(w=>w.job===job)
  }).slice(0,2)
 }
+function individualBonus(s,key,id){
+ const p=pals.find(p=>p.id===id),{lv,nodes}=stats(s,p)
+ const v=nodes.reduce((t,node)=>node.key===key?t+node.current:t,0)
+ return (v+(theme(p)[1]===key?effects[key][1]:0)+(['speed','fuel'].includes(key)?0:1))*(1+.02*(lv-1)+Math.min(4,Math.floor((s.bond[id]||0)/6))*.025)
+}
 function perk(s,key,ms=0,ids=null){
  const [,,limit,job]=effects[key]
  let n=0
- for(const id of (ids?team(s,job,ms).filter(id=>ids.includes(id)):team(s,job,ms))){
-  const p=pals.find(p=>p.id===id),{lv,nodes,h}=stats(s,p)
-  const v=nodes.reduce((t,node)=>node.key===key?t+node.current:t,0)
-  n+=(v+(theme(p)[1]===key?effects[key][1]:0)+(['speed','fuel'].includes(key)?0:1))*(1+.02*(lv-1)+Math.min(4,Math.floor((s.bond[id]||0)/6))*.025)
- }
+ for(const id of team(s,job,ms))if(!ids||ids.includes(id))n+=individualBonus(s,key,id)
  return Math.min(limit,Math.round(n))
 }
 function work(s,job,ms=0,ids=null,start=Date.now()){

@@ -2,8 +2,11 @@
 // Real clock for field, hunger, energy, market, gifts and machine completion is simulated.
 const assert=require('node:assert/strict'),es=require('esbuild'),fs=require('fs')
 const mod={exports:{}}
-new Function('module',es.buildSync({stdin:{contents:['logic','catalog','crew','exchange','guild','fishery','walk'].map(m=>`export * from './${m}.js'`).join('\n'),resolveDir:__dirname},platform:'node',bundle:true,format:'cjs',write:false}).outputFiles[0].text)(mod)
+new Function('module',es.buildSync({stdin:{contents:['logic','climate','catalog','crew','exchange','guild','fishery','walk'].map(m=>`export * from './${m}.js'`).join('\n'),resolveDir:__dirname},platform:'node',bundle:true,format:'cjs',write:false}).outputFiles[0].text)(mod)
 const m=mod.exports,H=3600000
+// --year uses the same starts and RNG seeds for an entire four-season cycle.
+const annual=process.argv.includes('--year'),hours=annual?m.YEAR:100
+const checkpoints=annual?[92,184,275,hours]:[2,12,24,48,72,hours]
 let seed,now
 Date.now=()=>now
 Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -14,6 +17,7 @@ const profiles=[
  {profile:'active',minutes:15,fish:1,workers:8,draw:1,gifts:8},
  {profile:'solo',minutes:30,fish:0,workers:0,draw:1,gifts:0}
 ]
+if(annual)profiles.push({...profiles[1],profile:'seasonal',preferInSeason:true})
 function run(cfg,trial){
  seed=70096+trial
  now=Date.UTC(2026,2,1+trial,0,0)
@@ -37,7 +41,7 @@ function run(cfg,trial){
   minCash,freeSeeds:guard,roams,marketIncome
  })
  events.push({hour:0,...output()})
- for(let elapsed=0;elapsed<=6000;elapsed+=cfg.minutes){
+ for(let elapsed=0;elapsed<=hours*60;elapsed+=cfg.minutes){
   if(elapsed){
    now=zero+elapsed*60000
    const old=s.walk.until
@@ -45,6 +49,8 @@ function run(cfg,trial){
    if(old!==s.walk.until)roams++
   }
   const hour=elapsed/60
+  assert.equal(s.day,Math.floor(hour)+1)
+  assert.equal(s.elapsed,elapsed*60000%m.DAY)
   if(elapsed%360===0){
    const prev=s.walk
    s=m.load(JSON.stringify(s))
@@ -64,7 +70,7 @@ function run(cfg,trial){
      (i%7===0&&m.price(s,a.id)>m.items[a.id].value*1.14))
    assert(m.harvest(s,i,!keep))
   }
-  for(let j=0;hour<100&&j<cfg.fish;j++){
+  for(let j=0;hour<hours&&j<cfg.fish;j++){
    if(s.lake.visit)assert(m.lakeAction(s,'lake:visit:0').ok)
    if(cfg.minutes!==60&&cycle%5===4)m.lakeAction(s,'lake:spot:1')
    else m.lakeAction(s,'lake:spot:0')
@@ -129,7 +135,7 @@ function run(cfg,trial){
    for(const i of order)m.learn(s,p,i)
    if(m.stats(s,p).lv>=9&&s.dust>=40&&m.stats(s,p).pts<3)m.train(s,p,true)
   }
-  if(cfg.workers&&!s.work.length&&hour<100&&s.coin>n*32){
+  if(cfg.workers&&!s.work.length&&hour<hours&&s.coin>n*32){
    if(amount(13)<Math.max(2,keys.length)&&amount(2)>=3)m.cook(s,13,Math.min(3,Math.floor(amount(2)/3)))
    else if(amount(1)>=3)m.cook(s,12)
    else if(amount(20)>=2&&amount(2)>=1)m.cook(s,26)
@@ -146,15 +152,19 @@ function run(cfg,trial){
    if(a.exclusive)rare+=r.amount
   }
   // Reinvest once a visit. Keep seed money for one full round plus an emergency reserve.
-  if(hour<100){
-   const reserve=n*(cfg.minutes===60?64:35)+98,spare=s.coin-reserve
+  if(hour<hours){
+   const season=m.calendar(s).season
+   const options=m.crops.filter(c=>c.level<=s.lv&&c.minutes<=Math.max(25,cfg.minutes)&&(!cfg.preferInSeason||m.inSeason(c,season)))
+   assert(options.length>0)
+   // Hold enough to sow the most expensive planned seed over the expanded area.
+   const reserve=cfg.preferInSeason?Math.max(...options.map(c=>m.expansionPlan(s,c.id).reserve))+98:n*(cfg.minutes===60?64:35)+98
+   const spare=s.coin-reserve
    const i=s.tiers.indexOf(Math.min(...s.tiers))
    if(n>=12&&cycle%4===2&&spare>=m.upgradePrice(s,i)){
     invest+=m.upgradePrice(s,i);assert(m.improve(s,i))
    }else if(spare>=m.landPrice(s)+60){invest+=m.landPrice(s);assert(m.expand(s))}
    for(let i=0;i<s.fields.length;i++){
     if(!s.fields[i]){
-     const options=m.crops.filter(c=>c.level<=s.lv&&c.minutes<=Math.max(25,cfg.minutes))
      const id=i<3&&cfg.workers?(i+cycle)%3:options[(cycle+i)%options.length].id
      planted++
      if(!m.sow(s,i,id)&&!m.sow(s,i,0)){missed++;continue}
@@ -168,7 +178,10 @@ function run(cfg,trial){
   assert(Object.values(s.bag).every(n=>Number.isInteger(n)&&n>=0))
   assert(Object.values(s.heroes).every(h=>h.gifts<=3&&h.full>=0&&h.full<=100))
   maxPlots=s.fields.length
-  if([2,12,24,48,72,100].includes(hour))events.push({hour,...output()})
+  assert(Number.isSafeInteger(s.coin)&&Number.isSafeInteger(s.star)&&s.star>=0)
+  assert((s.counts.daily_basket||0)<=3)
+  assert(Object.values(s.carry).every(c=>c>=0&&c<1)&&s.change>=0&&s.change<1)
+  if(checkpoints.includes(hour))events.push({hour,...output()})
  }
  m.load(JSON.stringify(s))
  return {trial,events}
@@ -187,4 +200,4 @@ for(const cfg of profiles){
  console.log(cfg.profile,JSON.stringify(mean))
  results.push({cfg,mean,range,tests})
 }
-fs.writeFileSync('hundred.json',JSON.stringify(results,null,1)+'\n')
+fs.writeFileSync(annual?'annual.json':'hundred.json',JSON.stringify(results,null,1)+'\n')

@@ -84,6 +84,7 @@ export function landscape(scene,arch){
  const ground=new T.Mesh(land,new T.MeshStandardMaterial({map:grassTex(),roughness:1}));ground.rotation.x=-pi/2;ground.receiveShadow=true;scene.add(ground)
  const water=new T.Mesh(new T.PlaneGeometry(48,48),new T.MeshStandardMaterial({color:0x44d9e1,roughness:.37}));water.receiveShadow=true;water.rotation.x=-pi/2;water.position.y=-.18;scene.add(water)
  const g=new T.Group()
+ const roofs=[]
  let rotor
  for(let [kind,[x,z,a]] of Object.entries(spots)){
  let f=group(scene,x,kind==='dock'?-.145:0,z);f.rotation.y=a
@@ -91,7 +92,8 @@ export function landscape(scene,arch){
  if(arch?.p){
  let b=new T.BufferGeometry();for(let [k,key] of [['position','p'],['normal','n'],['color','c']])b.setAttribute(k,new T.Float32BufferAttribute(arch[key],3));b.setIndex(arch.i);let o=new T.Mesh(b,new T.MeshStandardMaterial({vertexColors:true}));o.castShadow=o.receiveShadow=true;f.add(o)
  } continue}
- let m=makeBuilding(T,kind),r=m.userData.rotor;f.add(bake(m,r))
+ let m=makeBuilding(T,kind),r=m.userData.rotor;const house=bake(m,r);f.add(house)
+ if(kind!=='dock')roofs.push(house)
  if(r){rotor=group(f,r.position.x,r.position.y,r.position.z);rotor.add(bake(r))}
  }
  for(let i=-16;i<=17;i+=.34){
@@ -138,5 +140,5 @@ export function landscape(scene,arch){
  }
  for(let z=-12;z<-4;z+=.55)rock(g,0xffdf9d,rr(-.36,.36),.032,z,.55,.043,.275)
  let all=bake(g);all.name='山谷与溪流';scene.add(all)
- return {rotor,ground,water,shore}
+ return {rotor,ground,water,shore,all,roofs}
 }
