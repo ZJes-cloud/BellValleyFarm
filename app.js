@@ -315,10 +315,10 @@ function handle(cmd){
  info.picking=false
  break}
  case 'tree':if(p&&s.owned[k]){if(page!=='crew')info.back=['pal',k];show('tree',k)}return
- case 'learn':if(!p||!learn(s,p,Number(j)))return
+ case 'learn':if(!p||!learn(s,p,Number(j),msg=>toast(msg,p.img)))return
  play('level');toast('习得新技能',p.img);break
  case 'convert':case 'study':
- if(!train(s,p,a==='convert'))return
+ if(!train(s,p,a==='convert',msg=>toast(msg,p.img)))return
  play('quest');break
  case 'focus':
  if(!p)return

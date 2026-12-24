@@ -1,4 +1,4 @@
-import {hungry,giftsLeft} from './crew.js'
+import {hungry,giftsLeft,skillBlock,trainingBlock} from './crew.js'
 import {meals} from './catalog.js'
 import {pantry,chances,souvenir,returnChance} from './logic.js'
 import {jobOf,finish,jobs,theme,effects,hero,available,stats,levelXP,perk} from './crew.js'
@@ -162,15 +162,21 @@ function present(s,a,meal){
 }
 
 function growth(s,p,info){
- const {lv,pts,h,nodes}=stats(s,p),next=levelXP(lv+1)
+ const state=stats(s,p),{lv,pts,h,nodes}=state,next=levelXP(lv+1)
+ const training=(trade,label,style)=>{
+  const reason=trainingBlock(s,state,trade)
+  return btn((trade?'convert:':'study:')+p.id,label,'act tiny '+(reason?'blocked':style),false,reason?label+'，'+reason:label)
+ }
  return `<div class="gcol"><div class="paper member">
- <div class="row">${img(p.img)}<div class="spread"><div class="between"><b>${theme(p)[0]}　Lv.${lv}</b>${act('crew:'+(info.job||'farm'),'去排班','tiny mild')}</div>
+ <div class="row">${img(p.img)}<div class="spread"><div class="between"><b>${theme(p)[0]}　伙伴 Lv.${lv}</b>${act('crew:'+(info.job||'farm'),'去排班','tiny mild')}</div>
  ${bar(lv===12?1:(h.xp-levelXP(lv))/(next-levelXP(lv)))}<small>成长 ${Math.floor(h.xp)} / ${lv===12?'满级':next}　精力 ${h.energy.toFixed(1)} / 100</small></div></div>
- ${snackStatus(h,p.id)}<div class="between flow"><b>技能点 ${pts}　·　星砂 ${s.dust}</b>${act('convert:'+p.id,'20 星砂换 1 点','tiny gold',hungry(h)||s.dust<20||h.nodes.length===10)}${act('study:'+p.id,'5 星砂修习 +40','tiny mild',hungry(h)||s.dust<5||lv>=12)}</div></div>
- <small>工作与修习获得经验，每级 1 点。先学上一层任一技能，两支都能学。相同加成叠加至岗位上限。</small>
- <div class="skillrows">${[0,1,2,3,4].map(r=>`<div><b>Lv.${r*2+1}</b>${nodes.slice(r*2,r*2+2).map((x,j)=>{
-  let i=r*2+j,have=h.nodes.includes(i),locked=lv<x.lv||r&&!h.nodes.some(t=>(t>>1)===r-1)
-  return btn('learn:'+p.id+':'+i,`<strong>${x.name} +${x.value}%</strong><small>${jobs[x.job][0]} · ${have?'已习得 ✓':locked?'未解锁':x.points+' 点学习'} · 上限 ${effects[x.key][2]}%</small>`,'node '+(have?'learnt':''),hungry(h)||have||!!locked||pts<x.points)
+ ${snackStatus(h,p.id)}<div class="between flow"><b>技能点 ${pts}　·　星砂 ${s.dust}</b>${training(true,'20 星砂换 1 点','gold')}${training(false,'5 星砂修习 +40','mild')}</div></div>
+ <small>工作或修习可提升伙伴等级。从第 2 层起，需学会上一层任一技能。点灰色技能查看原因。</small>
+ <div class="skillrows">${[0,1,2,3,4].map(r=>`<div><b class="skillTier">${r+1} 层</b>${nodes.slice(r*2,r*2+2).map((x,j)=>{
+  const i=r*2+j,have=h.nodes.includes(i),block=skillBlock(state,i)
+  const hint=block?.hint||'学习 · '+x.points+' 点'
+  const req='伙伴 Lv.'+x.lv+' · '+x.points+' 点'
+  return btn('learn:'+p.id+':'+i,`<strong>${x.name} +${x.value}%</strong><small>${jobs[x.job][0]} · 上限 ${effects[x.key][2]}%</small><span class="skillHint">${lv<x.lv?hint:'Lv.'+x.lv+' · '+hint}</span>`,'node '+(have?'learnt':block?'blocked':'ready'),false,x.name+' +'+x.value+'%，'+req+'，'+(block?.message||'可学习'))
  }).join('')}</div>`).join('')}</div></div>`
 }
 
@@ -286,7 +292,7 @@ function panel(s,type,arg,info){
  ['操作与保存','数字 1–7 切换底栏，空格执行批量操作，Esc 退出工具或弹窗。进度自动存在当前浏览器，换设备、更新版本前请先到设置导出存档。']
  ].map(([k,v])=>card(`<h3>${k}</h3><p class="desc">${v}</p>`)).join('')}${act('close','回农场')}</div>`)
  case 'settings':
- return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.1.0　相伴季 · 非官方试玩版</p></div>`)
+ return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.1.1　相伴季 · 非官方试玩版</p></div>`)
  case 'confirm':
  return wrap('确认更换存档',5,`<div class="col">${card(info.file?`将导入 ${esc(info.file.name)}，等级 ${info.file.lv}。当前农场进度会被覆盖。`:'重新开始将清空本机当前的农场进度与伙伴收藏。')}<div class="middle">${act('export','先导出','mild')}${act('settings','取消')}${act('replace','确认覆盖','pink')}</div></div>`)
  case 'fish':return wrap('涟漪池塘',13,fisheryView(s,key,info),balance)

@@ -47,11 +47,21 @@ function careDefaults(h){
  h.giftDay??=0;h.gifts??=0;h.dry??=0
  return h
 }
-export function train(s,p,trade=false){
+const hungerHint='伙伴饿了，请先喂养至 '+MIN_FULL+' 点饱食度'
+const trainingCost=trade=>trade?20:5
+export function trainingBlock(s,{h,lv},trade){
+ if(hungry(h))return hungerHint
+ if(trade&&h.nodes.length===10)return '这位伙伴已经学会全部技能'
+ if(!trade&&lv>=12)return '伙伴已达最高等级 Lv.12'
+ const cost=trainingCost(trade)
+ return s.dust<cost?(trade?'兑换技能点':'修习')+'需要 '+cost+' 星砂，还差 '+(cost-s.dust)+' 星砂':''
+}
+export function train(s,p,trade=false,onBlocked){
  if(!p||!s.owned[p.id])return false
- const {h,lv}=stats(s,p),cost=trade?20:5
- if(hungry(h)||s.dust<cost||(trade?h.nodes.length===10:lv>=12))return false
- s.dust-=cost
+ const state=stats(s,p),reason=trainingBlock(s,state,trade)
+ if(reason){onBlocked?.(reason);return false}
+ const {h}=state
+ s.dust-=trainingCost(trade)
  if(trade)h.extra++
  else h.xp=Math.min(levelXP(12),h.xp+40)
  return true
@@ -156,11 +166,23 @@ function stats(s,p){
  let nodes=tree(p),pts=lv+h.extra-h.nodes.reduce((r,i)=>r+nodes[i].points,0)
  return {lv,pts,h,nodes}
 }
-function learn(s,p,i){
- if(!s.owned[p.id])return false
- const {lv,h,nodes,pts}=stats(s,p),node=nodes[i]
- if(hungry(h)||!Number.isInteger(i)||!node||lv<node.lv||pts<node.points||h.nodes.includes(i)||node.row&&!h.nodes.some(n=>(n>>1)===node.row-1))return false
- h.nodes.push(i);return true
+// The card and the click handler use exactly the same requirements.
+export function skillBlock({lv,h,nodes,pts},i){
+ const node=nodes[i]
+ if(!Number.isInteger(i)||!node)return {hint:'不可用',message:'找不到这项技能'}
+ if(h.nodes.includes(i))return {hint:'已习得 ✓',message:'这位伙伴已学会「'+node.name+'」，无需重复加点'}
+ if(lv<node.lv)return {hint:'伙伴 Lv.'+node.lv+' 解锁',message:'需要伙伴 Lv.'+node.lv+'，当前 Lv.'+lv+'，还差 '+(node.lv-lv)+' 级'}
+ if(hungry(h))return {hint:'请先喂养',message:hungerHint}
+ if(node.row&&!h.nodes.some(n=>(n>>1)===node.row-1))
+  return {hint:'先学上一层',message:'请先学习第 '+node.row+' 层的任意一项技能'}
+ if(pts<node.points)return {hint:'还差 '+(node.points-pts)+' 点',message:'需要 '+node.points+' 个技能点，当前有 '+pts+' 个，还差 '+(node.points-pts)+' 个'}
+ return null
+}
+function learn(s,p,i,onBlocked){
+ if(!p||!s.owned[p.id])return false
+ const state=stats(s,p),block=skillBlock(state,i)
+ if(block){onBlocked?.(block.message);return false}
+ state.h.nodes.push(i);return true
 }
 function team(s,job,ms=0){
  const debit=jobs[job][1]*(ms?ms/hour:1)

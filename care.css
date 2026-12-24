@@ -34,3 +34,16 @@
 .motions button[aria-pressed=true]{background:linear-gradient(#ffe697,#ffc056);color:#5d321c;box-shadow:0 1px 1px #b7742a74}
 .prize.turn{padding-bottom:2.35em}
 @media(max-width:460px){.turn .palcount{font-size:.68em}.turn .motions{bottom:.56em}}
+.skillrows .skillTier{text-align:center;white-space:nowrap;color:#89603d;font-size:.92em}
+.skillrows .node{align-items:center;gap:.15em;padding:.48em .18em}
+.skillrows .node.blocked,.act.blocked{background:#f3e7d4;box-shadow:0 .12em #cbab80;border-color:#d9b68d;color:#715237}
+.skillrows .node.learnt{color:#427026;background:#e1efba;border-color:#96b658;box-shadow:0 .12em #83a342}
+.skillHint{font-size:.86em;font-weight:700;line-height:1.6;border-radius:1em;padding:0 .72em;background:#fff8eb;color:#85501f}
+.learnt .skillHint{background:#f5ffe0;color:#416726}
+.ready .skillHint{background:#9a581c;color:#fffdf0}
+@media(max-width:460px){.skillrows .skillHint{font-size:.83em;padding:0 .36em}.skillrows>div{grid-template-columns:2em 1fr 1fr;gap:.38em}}
+@media(min-width:700px){
+ .skillrows .node{display:grid;grid-template-columns:1fr auto;gap:.16em .25em;padding:.57em .65em;text-align:left}
+ .skillrows .skillHint{grid-area:1/2/3/3;padding:0 .52em}
+ .skillrows .node>small{line-height:1.26}
+}

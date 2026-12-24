@@ -1,4 +1,4 @@
-# 孢绒绒 · 风铃谷农场 3.1.0 ｜ 相伴季
+# 孢绒绒 · 风铃谷农场 3.1.1 ｜ 相伴季
 
 [下载 Windows 安装包](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValleySetup.exe)　·　[下载离线网页版](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValley.html)　·　[经营指南与模拟结果](handbook.md)　·　[伙伴系列](research.md)
 

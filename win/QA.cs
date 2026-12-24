@@ -20,7 +20,7 @@ internal static class QA{
     bytes[20]^=1;bad=false;try{Updater.Verify(p,bytes);}catch{bad=true;}
     Require(bad);bytes[20]^=1;
     if(args.Length>0) return;
-    var v=new Version(3,0,2,0);
+    var v=new Version(3,1,0,0);
     Install.Apply(v,bytes,false);
     Require(!File.Exists(Install.Startup)&&File.Exists(Install.Desktop)&&File.Exists(Install.Menu));
     Install.Toggle(Install.Destination(v),true);Require(File.Exists(Install.Startup));

@@ -8,6 +8,29 @@ const fresh=(id='mugi')=>{const s=m.load();assert(m.startWith(s,id));return s}
 const reload=s=>m.load(JSON.stringify(s))
 const wait=(s,h)=>{t+=Math.round(h*H);m.advance(s)}
 const near=(a,b)=>assert(Math.abs(a-b)<.000001,a+' vs '+b)
+// Gate and notification must agree for every companion in both series.
+for(const p of m.pals){
+ const test=fresh(p.id),h=test.heroes[p.id]
+ h.extra=18
+ let reason=''
+ const note=msg=>{reason=msg}
+ for(let r=0;r<5;r++){
+  const level=1+2*r,index=2*r
+  if(r){
+   h.xp=m.levelXP(level)-1
+   assert(!m.learn(test,p,index,note));assert(reason.includes('Lv.'+level)&&reason.includes('还差 1 级'))
+   h.xp=m.levelXP(level)
+   const prior=h.nodes.pop()
+   assert(!m.learn(test,p,index,note));assert(reason.includes('第 '+r+' 层'))
+   h.nodes.push(prior)
+  }
+  const pts=m.stats(test,p).pts
+  assert(m.learn(test,p,index))
+  assert(!m.learn(test,p,index,note));assert(reason.includes('已学会'))
+  assert.equal(m.stats(test,p).pts,pts-[1,1,2,2,3][r])
+ }
+ assert.deepEqual(reload(test).heroes[p.id].nodes,[0,2,4,6,8])
+}
 for(const job in m.jobs){
  const s=fresh(),h=m.hero(s,'mugi')
  assert(m.assign(s,job,'mugi'))

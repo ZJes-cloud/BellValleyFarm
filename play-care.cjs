@@ -12,6 +12,14 @@ const KEY='bellvalley.farm.harvest.3'
  const state=()=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY)
  const el=k=>p.locator('[data-a="'+k+'"]').first()
  const click=async k=>{console.log('click',k);await el(k).click()}
+ const blocked=async(k,reason)=>{
+  const before=await state()
+  await click(k)
+  assert.match(await p.locator('#toasts .toast').last().innerText(),reason)
+  const after=await state()
+  assert.equal(before.dust,after.dust)
+  for(const field of ['xp','extra','nodes'])assert.deepEqual(before.heroes.mugi[field],after.heroes.mugi[field])
+ }
  const shot=async name=>{await p.waitForTimeout(410);await p.screenshot({path:'care-'+name+'.png'})}
  const reload=async()=>{await p.reload();await p.waitForSelector('body.on');await p.waitForTimeout(850)}
  await p.goto(pathToFileURL(path.resolve(process.argv[2]||'game.html')).href)
@@ -23,6 +31,17 @@ const KEY='bellvalley.farm.harvest.3'
   assert.equal(await btn.getAttribute('aria-pressed'),'true')
   await p.waitForTimeout(180)
  }
+ await click('tree:mugi')
+ assert.match(await el('learn:mugi:2').innerText(),/伙伴 Lv.3 解锁/)
+ await blocked('learn:mugi:2',/需要伙伴 Lv.3，当前 Lv.1，还差 2 级/)
+ await shot('need-level')
+ await blocked('study:mugi',/还差 5 星砂/)
+ await blocked('convert:mugi',/还差 20 星砂/)
+ await click('learn:mugi:0')
+ assert.deepEqual((await state()).heroes.mugi.nodes,[0])
+ await blocked('learn:mugi:0',/已学会/)
+ await blocked('learn:mugi:1',/还差 1 个/)
+ await click('close');await click('meet:mugi')
  await click('feed:mugi');await shot('empty');await click('mill:meal')
  assert.equal(await p.locator('.recipe').count(),11);await click('close')
  await p.addInitScript(key=>{
@@ -43,7 +62,7 @@ const KEY='bellvalley.farm.harvest.3'
  },before,{timeout:9000})
  await click('meet:mugi');await shot('hungry')
  await click('tree:mugi')
- for(const k of ['convert:mugi','study:mugi','learn:mugi:0'])assert(await el(k).isDisabled())
+ for(const k of ['convert:mugi','study:mugi','learn:mugi:1'])await blocked(k,/先喂养/)
  await click('close');await click('crew:farm')
  await click('assign:farm:mugi');await click('pickstaff:farm')
  assert(await el('assign:farm:mugi').isDisabled())
