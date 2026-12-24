@@ -16,7 +16,7 @@ let land=src('land.js')
   .replace(/function flag\(g,x,z,w\)\{/, 'function flag(g,x,z,w){g=group(g,x,0,z);g.name="庆典彩旗";x=z=0;')
   .replace(/function bush\(g,x,z,h=1,type=0\)\{/, 'function bush(g,x,z,h=1,type=0){g=group(g,x,0,z);g.name=type?"蔷薇丛":"常青灌木";x=z=0;')
   .replace('let all=bake(g);','for(const c of [...g.children]) if(c.isGroup && c.name){ const obj=bake(c);obj.position.copy(c.position);obj.quaternion.copy(c.quaternion);obj.scale.copy(c.scale);obj.name=c.name;g.remove(c);scene.add(obj); } let all=bake(g);');
-land+="\nexport {T,plant,soil,decor} from './models.js'; export {makePet} from './piro.js'; export {pals, crops, decorList, series, skills, items} from './catalog.js';";
+land+="\nexport {T,plant,soil,decor} from './models.js'; export {makePet} from './legacy-sculpt.js'; export {pals, crops, decorList, series, skills, items} from './catalog.js';";
 const built=buildSync({
   stdin:{contents:land,sourcefile:'land-studio.js',resolveDir:__dirname},
   write:false,bundle:true,platform:'node',format:'cjs',target:'node20'

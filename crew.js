@@ -1,3 +1,4 @@
+import {walkers} from './walk.js'
 import {pals} from './catalog.js'
 
 const jobs={
@@ -24,10 +25,41 @@ function tree(p){
  })
 }
 const hour=3600000
+export const MIN_FULL=20
+const drain=2,effort=.24
+export const hungry=h=>h.full<MIN_FULL
+// Reserve enough food for the last shift. Concurrent plots share one clock.
+function canFinish(h,debit,ms){
+ const reserved=h.shifts.reduce((r,w)=>r+w.rate*(w.end-h.at)/hour,0)
+ return h.full>=MIN_FULL&&(!ms||h.full-drain*Math.max(ms,finish(h)-h.at)/hour-effort*(debit+reserved)>=MIN_FULL)
+}
+export function giftDate(t=Date.now()){
+ const d=new Date(t)
+ return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()
+}
+export function giftsLeft(h){
+ const today=giftDate(Math.max(Date.now(),h.at))
+ return today>h.giftDay?3:Math.max(0,3-h.gifts)
+}
+function careDefaults(h){
+ // The first save upgraded from 3.0 gets a full meal, even if it was offline.
+ if(h.full===undefined){h.full=100;h.mealStart=Date.now()}
+ h.giftDay??=0;h.gifts??=0;h.dry??=0
+ return h
+}
+export function train(s,p,trade=false){
+ if(!p||!s.owned[p.id])return false
+ const {h,lv}=stats(s,p),cost=trade?20:5
+ if(hungry(h)||s.dust<cost||(trade?h.nodes.length===10:lv>=12))return false
+ s.dust-=cost
+ if(trade)h.extra++
+ else h.xp=Math.min(levelXP(12),h.xp+40)
+ return true
+}
 function startWith(s,id){
  if(!pals.some(p=>p.id===id)||s.welcomed)return false
  s.welcomed=true;s.active=id;s.owned={[id]:1};s.teams={};s.heroes={}
- setup(s);return true
+ s.walk=null;setup(s);walkers(s);return true
 }
 const jobOf=(s,id)=>Object.keys(jobs).find(key=>s.teams[key]?.includes(id))
 const finish=h=>h.shifts.reduce((end,w)=>Math.max(w.end,end),0)
@@ -89,21 +121,26 @@ function assign(s,job,id){
  if(!Object.hasOwn(jobs,job)||!s.owned[id]||!pals.some(p=>p.id===id))return false
  const old=jobOf(s,id),h=hero(s,id);settle(h)
  if(old===job){leave(s,job,id,h);return true}
- if(old||h.shifts.length||s.teams[job].length>=2)return false
+ if(hungry(h)||old||h.shifts.length||s.teams[job].length>=2)return false
  s.teams[job].push(id)
  return true
 }
 function hero(s,k){
- return s.heroes[k]??={xp:0,extra:0,nodes:[],energy:100,at:Date.now(),shifts:[]}
+ return careDefaults(s.heroes[k]??={xp:0,extra:0,nodes:[],energy:100,at:Date.now(),shifts:[],full:100})
 }
 function settle(h,now=Date.now()){
+ careDefaults(h)
  if(now<=h.at)return
- let start=h.at
+ let start=h.at,spent=0
+ const elapsed=Math.max(0,now-Math.max(h.at,h.mealStart||0))/hour
  for(const w of h.shifts){
   const amount=(Math.min(w.end,now)-h.at)/hour*w.rate
-  h.energy-=amount;h.xp+=amount*1.8
+  h.energy-=amount;spent+=amount
   start=Math.max(start,w.end)
  }
+ if(!hungry(h))h.xp+=spent*1.8
+ h.full=Math.max(0,h.full-drain*elapsed-effort*spent)
+ if(now>=h.mealStart)delete h.mealStart
  h.energy=Math.min(100,Math.max(0,h.energy)+Math.max(0,now-start)/hour*100/6)
  h.shifts=h.shifts.filter(w=>w.end>now)
  h.at=now
@@ -122,7 +159,7 @@ function stats(s,p){
 function learn(s,p,i){
  if(!s.owned[p.id])return false
  const {lv,h,nodes,pts}=stats(s,p),node=nodes[i]
- if(!node||lv<node.lv||pts<node.points||h.nodes.includes(i)||node.row&&!h.nodes.some(n=>(n>>1)===node.row-1))return false
+ if(hungry(h)||!Number.isInteger(i)||!node||lv<node.lv||pts<node.points||h.nodes.includes(i)||node.row&&!h.nodes.some(n=>(n>>1)===node.row-1))return false
  h.nodes.push(i);return true
 }
 function team(s,job,ms=0){
@@ -130,7 +167,7 @@ function team(s,job,ms=0){
  return [...new Set(s.teams[job]||[])].filter(id=>{
   if(!s.owned[id]||jobOf(s,id)!==job)return false
   const h=hero(s,id)
-  return available(h)+1e-7>=debit&&h.shifts.every(w=>w.job===job)
+  return available(h)+1e-7>=debit&&canFinish(h,debit,ms)&&h.shifts.every(w=>w.job===job)
  }).slice(0,2)
 }
 function perk(s,key,ms=0,ids=null){
@@ -155,7 +192,7 @@ function work(s,job,ms=0,ids=null,start=Date.now()){
    const w=h.shifts.find(w=>w.end===end&&w.job===job)
    if(w)w.rate+=rate
    else h.shifts.push({end,rate,job})
-  }else {h.energy=Math.max(0,h.energy-rate);h.xp+=rate*1.8}
+  }else {h.energy=Math.max(0,h.energy-rate);h.xp+=rate*1.8;h.full=Math.max(0,h.full-rate*effort)}
  }
  return ids
 }
@@ -164,7 +201,11 @@ function validCrew(s){
  const bounded=(n,b)=>Number.isFinite(n)&&n>=0&&n<=b
  return !!s.heroes&&!!s.teams&&Object.keys(jobs).every(key=>{
   const t=s.teams[key];return Array.isArray(t)&&t.length<=2&&t.length===new Set(t).size&&t.every(good)
- })&&Object.entries(s.heroes).every(([k,h])=>good(k)&&bounded(h.xp,1e14)&&Number.isSafeInteger(h.extra)&&h.extra>=0&&Array.isArray(h.nodes)&&new Set(h.nodes).size===h.nodes.length&&h.nodes.every(n=>Number.isInteger(n)&&n>=0&&n<10)&&bounded(h.energy,100)&&bounded(h.at,1e14)&&Array.isArray(h.shifts)&&h.shifts.every(w=>Object.hasOwn(jobs,w.job)&&bounded(w.end,1e14)&&w.end>=h.at&&bounded(w.rate,1e5)))
+ })&&Object.entries(s.heroes).every(([k,h])=>good(k)&&h&&
+ (h.full===undefined||bounded(h.full,100))&&
+ (h.mealStart===undefined||Number.isSafeInteger(h.mealStart)&&bounded(h.mealStart,1e14))&&
+ [['giftDay',99991231],['gifts',3],['dry',7]].every(([key,cap])=>h[key]===undefined||Number.isSafeInteger(h[key])&&bounded(h[key],cap))&&
+ bounded(h.xp,1e14)&&Number.isSafeInteger(h.extra)&&h.extra>=0&&Array.isArray(h.nodes)&&new Set(h.nodes).size===h.nodes.length&&h.nodes.every(n=>Number.isInteger(n)&&n>=0&&n<10)&&bounded(h.energy,100)&&bounded(h.at,1e14)&&Array.isArray(h.shifts)&&h.shifts.every(w=>Object.hasOwn(jobs,w.job)&&bounded(w.end,1e14)&&w.end>=h.at&&bounded(w.rate,1e5)))
 }
 
 export {jobs,effects,tree,theme,setup,startWith,jobOf,finish,assign,hero,settle,available,stats,learn,levelXP,team,perk,work,support,validCrew}

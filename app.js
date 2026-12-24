@@ -1,3 +1,7 @@
+import {walkers} from './walk.js'
+import {hungry,train,giftDate} from './crew.js'
+import {feed} from './logic.js'
+import {loadPals} from './piro.js'
 import {startWith,assign,work,jobs,learn,hero,stats} from './crew.js'
 import {plantingPlan,give,pageTiles,expand,landPrice,improve} from './logic.js'
 import {crewStrip} from './views.js'
@@ -76,7 +80,7 @@ function floater(i,str){
 const style=(v,w=0,h=0)=>`style="left:${v[0]}px;top:${v[1]}px;${w?`width:${w}px;height:${h}px;`:''}"`
 function targets(){
  const s=game,scale=world.scale
- if(clean){$('targets').innerHTML='';return}
+ if(clean){$('targets').innerHTML='';world.bindSpots([]);return}
  let html=''
  function spot(a,x,y,z,w,h,l,ic,offset=0){
  let center=world.screen(x,y,z),pin=world.screen(x+offset,0,z)
@@ -90,12 +94,11 @@ function targets(){
  spot('market',9.58,1.2,1.32,3.21,2.82,'集市',null,-.15)
  spot('fish',-9.62,.31,3.87,3.88,2.92,'钓鱼',13,.14)
  spot('quest',0,1.52,-6.6,3.9,2.96,'',null)
- for(let [i,v] of info.visit.entries()){
- let pos=world.screen(v.x,1,v.z)
- if(pos[0]>0&&pos[0]<innerWidth)html+='<button class="spot guest" '+style(pos,1.88*scale,2*scale)+' data-a="visit:'+i+'" aria-label="招待'+v.a.name+'">'+(v.fed?'':'<i class="bubble">'+itm(Object.keys(v.needs)[0])+'</i>')+'</button>'
+ for(const [i,a] of info.walkers.entries()){
+  const h=hero(s,a.id),small=pageTiles(s).length>12
+  const size=scale*(i===0?2.38:2.03)*(small?.84:1)
+  html+=`<button class="spot walker" style="width:${Math.max(size*.81,35)}px;height:${Math.max(size,38)}px" data-a="meet:${a.id}" aria-label="和${a.name}见面"><i>${hungry(h)?img(items[13].img):'♥'}</i><span>${a.name}</span></button>`
  }
- let [px,_,pz]=world.petpos
- html+=`<button class="spot" ${style(world.screen(px,.94,pz),1.7*scale,2.02*scale)} data-a="talk" aria-label="和${pet(s).name}交谈"></button>`
  let pointer=s.quest===0&&stat(s,'harvest')===0?s.fields.findIndex((t,i)=>i>=4&&stage(t)===2):-1
  for(let i=s.page*18;i<Math.min(s.fields.length,(s.page+1)*18);i++){
  let [x,y,z]=coord(i%18),a=s.fields[i],v=stage(a),label=a?crops[a.id].name:'空地'
@@ -104,6 +107,7 @@ function targets(){
  html+=`<button class="tile" ${style(world.screen(x,.52,z),scale*2.51,scale*1.74)} data-a="plot:${i}" aria-label="${label} ${i+1}">${tile}</button>`
  }
  $('targets').innerHTML=html
+ world.bindSpots($('targets').querySelectorAll('.walker'))
 }
 function audioState(){
  const d=calendar(game)
@@ -111,7 +115,7 @@ function audioState(){
 }
 function sync(){
  const s=game,d=calendar(s),ts=now()
- info.visit=visitList(s);world.sync({visitors:info.visit,tiles:pageTiles(s).map(a=>a?{id:a.id,stage:stage(a,ts),wet:a.wet}:{}),model:pet(s).model,town:s.town,route:s.ship?shipReady(s)?2:1:0,decos:s.slots,night:d.night,sky:d.sky,quality:s.options.quality,season:d.season})
+ info.visit=visitList(s);info.walkers=walkers(s);world.sync({walkers:info.walkers,walkSeed:s.walk.route,tiles:pageTiles(s).map(a=>a?{id:a.id,stage:stage(a,ts),wet:a.wet}:{}),model:pet(s).model,town:s.town,route:s.ship?shipReady(s)?2:1:0,decos:s.slots,night:d.night,sky:d.sky,quality:s.options.quality,season:d.season})
  let key=[d.sky,d.night].join()
  if(skyKey!==key){skyKey=key;audioState()}
 }
@@ -144,8 +148,9 @@ function show(type,key='',keep=false){
  modal.innerHTML=panel(game,type,key,info)
  modal.querySelector('.pane')?.insertAdjacentHTML('afterbegin',crewStrip(game,type,info))
  if(modal.querySelector('.pane'))modal.querySelector('.pane').scrollTop=prior
- if(type==='reveal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(info.last.model)
- if(type==='pal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(pals.find(x=>x.id===key).model)
+ if(type==='reveal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(info.last.model,true,true)
+ if(type==='pal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(pals.find(x=>x.id===key).model,true,info.celebrate===key)
+ info.celebrate=''
  if(type==='fish')fishStop=mountFish(game,info,{play,toast,changed:()=>{memo='垂钓与升级';changed()},show})
 
 }
@@ -218,6 +223,9 @@ function handle(cmd){
  if(info.slot!=null){let n=info.slot;info.slot=null;actionPlot(n,'seed')}
  redraw();return
  case 'close':info.slot=null;play('close');dismiss();return
+ case 'meet':
+ if(!s.owned[k]||!walkers(s).some(a=>a.id===k)){redraw();return}
+ play('friend');world.react(null,k);show('pal',k);return
  case 'talk':play('friend');world.react();show('pal',s.active);return
  case 'zoom':world.resize(world.zoom===1?1.18:1);redraw();return
  case 'clean':clean=!clean;redraw();return
@@ -227,9 +235,9 @@ function handle(cmd){
  return
  case 'welcome':{
  let v=info.visit[i]
- if(v.fed||!enough(s,v.needs))return
- consume(s,v.needs);s.guests[i]=s.day;s.coin+=v.coins;s.star+=3+rank(s,'friend');exp(s,6);play('quest')
- dismiss();toast('见面回礼 · 金币 +'+v.coins+'　心星 +'+(3+rank(s,'friend')),v.a.img);break}
+ if(!v||v.fed||!enough(s,v.needs))return
+ consume(s,v.needs);s.guests[i]=s.day;count(s,'welcome');s.coin+=v.coins;s.star+=3+rank(s,'friend');exp(s,6);play('quest')
+ dismiss();toast('来客委托 · 金币 +'+v.coins+'　心星 +'+(3+rank(s,'friend')),v.a.img);break}
  case 'rename':{
  let name=$('rename').value.trim().slice(0,7)
  if(!name)return toast('农场需要一个名字')
@@ -309,10 +317,9 @@ function handle(cmd){
  case 'tree':if(p&&s.owned[k]){if(page!=='crew')info.back=['pal',k];show('tree',k)}return
  case 'learn':if(!p||!learn(s,p,Number(j)))return
  play('level');toast('习得新技能',p.img);break
- case 'convert':if(!p||!s.owned[k]||s.dust<20||hero(s,k).nodes.length===10)return
- s.dust-=20;hero(s,k).extra++;play('quest');break
- case 'study':if(!p||!s.owned[k]||s.dust<5||stats(s,p).lv>=12)return
- s.dust-=5;hero(s,k).xp+=40;play('quest');break
+ case 'convert':case 'study':
+ if(!train(s,p,a==='convert'))return
+ play('quest');break
  case 'focus':
  if(!p)return
  s.pool[p.set]=poolInfo(s,p.set).pity;s.pool[p.set].focus=k;break
@@ -344,19 +351,28 @@ function handle(cmd){
  case 'exchange':{
  let n=p.rare?24:12;if(s.owned[k]||s.thread<n)return
  s.thread-=n;s.owned[k]=1;hero(s,k);play('rare');toast('结识了'+p.name,p.img);break}
+ case 'eat':{
+ const meal=feed(s,k,Number(j))
+ if(!meal){show('feed',k,true);return}
+ info.celebrate=k;play('friend');world.react(null,k)
+ toast(p.name+' · 饱食 +'+Math.floor(meal.amount),items[Number(j)].img)
+ changed();show('pal',k);return}
  case 'give':{
  const gift=give(s,k,Number(j))
- if(!gift)return
+ if(!gift){show('gift',k,true);return}
+ info.celebrate=k;world.react(null,k)
+ if(gift.reward)toast('收到专属回礼 · '+items[gift.reward].name+' ×1',items[gift.reward].img)
  play('friend');toast(p.name+'收下了礼物'+(gift.plus?' · 亲密 +'+gift.plus:'')+(gift.xp?' · 成长 +'+gift.xp:''),p.img);changed();show('pal',k);return}
  default:show(a,k||'');return
  }
  update()
 }
-function signature(){let t=now(),d=calendar(game);return [game.day,d.night,!!shipReady(game),(['whole','estate'].includes(page)?game.fields.reduce((n,a)=>n+(stage(a,t)===2),0):0),...pageTiles(game).map(a=>stage(a,t)),...game.work.map(a=>a.end<=t)].join('|')}
+function signature(){let t=now(),d=calendar(game);return [game.day,game.walk?.until,giftDate(),...info.walkers.map(a=>hungry(hero(game,a.id))),d.night,!!shipReady(game),(['whole','estate'].includes(page)?game.fields.reduce((n,a)=>n+(stage(a,t)===2),0):0),...pageTiles(game).map(a=>stage(a,t)),...game.work.map(a=>a.end<=t)].join('|')}
 function tick(){
  const s=game,t=now()
  if(choosing||document.hidden)return
- const days=advance(s,t)
+ const lastWalk=s.walk?.until,days=advance(s,t)
+ if(s.walk?.until!==lastWalk)save()
  if((page==='crew'||page==='tree')&&Math.floor(t/5000)!==info.pulse){info.pulse=Math.floor(t/5000);show(page,arg,true)}
  const next=Math.floor(t/1800000),newPeriod=period!==next;period=next
  if(days){
@@ -368,7 +384,7 @@ function tick(){
  if(signature()!==stamp){
 
  redraw()
- if(['mill','sail','guild','estate','whole'].includes(page))show(page,arg,true)
+ if(['mill','sail','guild','estate','whole','pals','pal','gift','feed'].includes(page))show(page,arg,true)
  if(!page)play('ready')
  }
  if($('clock'))$('clock').textContent=calendar(s).hour
@@ -421,7 +437,7 @@ function events(){
 $('intro').src=art('piro0');$('loading').style.backgroundImage=`url("${art('meadow')}")`
 setTimeout(async()=>{
  try{
- await install(window.PACKS)
+ await Promise.all([install(window.PACKS),loadPals()])
  restore()
  world=makeWorld($('scene'),arch,$('fx'),()=>{
  document.body.classList.add('on');setTimeout(()=>$('loading').remove(),600)

@@ -50,6 +50,7 @@ function shopAction(s,cmd,info,play){
  if(q.live){
   if(op!=='serve'||+step!==q.step)return
   if(i===q.id&&Date.now()<q.until&&amt(s,i)){
+   q.value=Math.round(items[q.id].value*styles[q.tier][2]*(1+perk(s,"stand")/100))+Math.min(10,2*q.combo)
    work(s,"stand");q.cost+=s.basis[i]||0;stock(s,i,-1);s.coin+=q.value;q.revenue+=q.value
    q.feedback='上一单 +'+q.value;q.correct++;q.combo++;q.best=Math.max(q.best,q.combo)
    count(s,'retail');exp(s,2);play('sell')

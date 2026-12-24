@@ -1,10 +1,16 @@
-# 孢绒绒 · 风铃谷农场 3.0.2 ｜ 丰收季
+# 孢绒绒 · 风铃谷农场 3.1.0 ｜ 相伴季
 
 [下载 Windows 安装包](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValleySetup.exe)　·　[下载离线网页版](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValley.html)　·　[经营指南与模拟结果](handbook.md)　·　[伙伴系列](research.md)
 
 ![风铃谷实机画面](docs/farm.png)
 
 一款固定俯视角的 3D 种田经营试玩游戏。从 500 金币和 6 块农田开始，浇水后作物在 15–60 分钟内成熟。每页最多 18 块田，逐块开垦或升级。通过合作社回款，也可以做库存交易、钓鱼、烹饪、摆摊、远航和小镇共建。16 位孢绒绒各有五层技能树，开局只有选中的伙伴，默认待命，八个岗位均为空。每位伙伴同时只能在一个岗位，每岗最多两位。点「选择伙伴」安排待命伙伴。工作中随时可以下岗，回到待命名单后可立即在其他岗位上岗。
+
+相伴季更新了两套共 16 个模型。进入图鉴可旋转查看每一款，切换待机、散步和收礼动作。散步队伍由同行伙伴与最多两位已结识的伙伴组成。点它们可以分享工坊餐点、送礼和查看亲密回礼进度。
+
+![图鉴中的伙伴与动作预览](docs/friend.png)
+
+[经营指南和 100 小时模拟](handbook.md) · [完整模拟样本](hundred.json) · [16 款模型一览](docs/pals.jpg)
 
 ![伙伴排班](docs/crew.png)
 
@@ -24,14 +30,19 @@
 npm ci
 node build.cjs
 node regression.cjs
+node care-test.cjs
+node rig-test.cjs
 node simulate.cjs
+node hundred.cjs
 node play.cjs
+node play-care.cjs
+node staffing.cjs
 node responsive.cjs
 node win/build.cjs
 ```
 
 - 构建产物为 game.html 和 win/BellValleySetup.exe。模拟使用可复现随机种子和虚拟时钟。play.cjs 在独立浏览器中执行实机回归，responsive.cjs 检查 9 种窗口尺寸。
-- catalog.js 管理物品和角色，logic.js 控制经济和存档，crew.js 控制技能树、岗位和精力。Windows 版沿用 %LOCALAPPDATA%\\BellValley\\PiroTrial，存档键为 bellvalley.farm.harvest.3，兼容 1.0 与 2.0 版。
+- catalog.js 管理物品和角色，logic.js 控制经济和存档，crew.js 控制技能树、岗位、精力和饱食度，walk.js 负责散步队伍和刷新时间。Windows 版沿用 %LOCALAPPDATA%\\BellValley\\PiroTrial，存档键为 bellvalley.farm.harvest.3，兼容 1.0 与 2.0 版。
 - 发布者在原 Windows 用户下同步调整 win/Launcher.cs 的两个版本属性，使用三段数字加末尾 .0，并同步页面版本。构建后运行 win/sign.ps1，再运行 win/test.ps1。测试脚本在隔离路径验证安装、更新、开机启动链接和卸载。给对应的 v主.次.修订 标签创建 GitHub 稳定发布，上传 BellValleySetup.exe 和 update.txt，以及可选的 BellValley.html。最后运行 win/test.ps1 remote 核验远端。
 - 更新使用 RSA-SHA256 验签。签名私钥保留在首次发布的 Windows 用户密钥容器 ZJesCloud.BellValley.Release.V1 中，不在仓库中。发布者应妥善备份并保管该密钥。另建分支发行时需自行配置独立的仓库地址、注册名与公钥。不要提交个人密钥、凭据、用户数据或测试存档。
 
@@ -53,8 +64,10 @@ node win/build.cjs
 
 ## 编辑 3D 与美术资源
 
-- 旧版交付的「孢绒绒风铃谷.blend」在 Blender 5.3 中制作并重新打开验证。查阅文件内「阅读指南 · 孢绒绒风铃谷」，可在资产浏览器的当前文件中查找 16 款伙伴、12 种作物和 8 件装饰。场景包含正交相机与风车动画。工程可独立编辑，游戏运行时读取的是 Three.js 几何与扩展包。
-- piro.js、dream.js、gifts.js 定义两套基础角色的 3D 造型。模型依据用户提供的正面图改编，侧面和背面为推断，圣诞系列去掉了挂扣。art/breeze.png 和 art/mail.png 是用户提供的展示图，保留 WebP 版本供游戏查看。角色缩略图由 node portraits.cjs 渲染，node poster.cjs 生成 16 款图鉴海报。更改基础款外形后，先重新渲染缩略图再构建。
+- models/0.glb 至 15.glb 是当前内置角色。每个文件包含网格、骨骼、1024 像素贴图和 Idle、Walk、Joy 动作。piro.js 缓存原型，实例使用各自的骨架和动作混合器。build.cjs 直接内嵌离线资源。用 node portraits.cjs 从当前模型重新渲染头像和一览图，再构建游戏。
+- rig.py 的 profiles 包含输入文件编号、角色顺序、关节位置和动作类型。源 FBX、.fbm 原图和可编辑工程独立保留。重新绑定时准备原始文件，将 BRR_SOURCE 指向素材目录，运行 node prepare.cjs，再从空白的 Blender 5.3 工程中执行 rig.py。脚本会替换当前工程内的默认物体、写入 models，并在仓库上级生成 BellValley-Pals.blend。可用 BRR_OUTPUT 指定其他工程路径。请在独立副本中操作。
+- 每名伙伴的非线性动画轨道对应第 1–73 帧待机、第 81–105 帧散步、第 113–149 帧收礼。每秒 24 帧。直接打开工程会显示 16 款的正面，需编辑骨骼时先启用视图叠加。
+- legacy-sculpt.js、dream.js、gifts.js 供旧场景导出器使用。下方 export.cjs 和 farm.py 用于重建旧版静态场景。
 - land.js、buildings.js、world.js 和 models.js 负责场景、建筑、农作物和装饰。农场使用固定俯视的正交相机。arch.blend 和 arch.json 对应花门模型与运行时几何，arch.py 可在独立 Blender 后台进程中重新生成它们。
 - art/prompts.json 保留通过内置 image_gen 制作的 5 组辅助插画的提示词。草地与池塘转为宽 1460 和 1000 像素的 WebP，三组透明图标由 Sharp 按连通区域切分至最长边 196 像素，按中心锚点显示。audio.js 实时合成声音。
 - catalog.js 管理物品、系列和任务，logic.js 负责产出、订单、季节和存档校验，fishing.js 负责钓鱼，views.js 与 app.js 负责界面和交互。pack-build.cjs 与 packs.js 负责扩展包的构建及载入。Three.js 许可见 THREE-LICENSE.txt。

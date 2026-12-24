@@ -52,9 +52,10 @@ export function makeWorld(canvas,arch,fx,ready){
  const hover=box(scene,new T.MeshBasicMaterial({color:0xfffbb8,transparent:true,opacity:.28,depthWrite:false}),0,.352,0,2.44,.01,2.41)
  hover.visible=false
  function highlight(i){hover.visible=i>=0;if(i>=0){let [x,y,z]=coord(i);hover.position.set(x,.355,z)}}
- let pet,petId,petShadow=contact(scene,-6.32,1.63,2.38,1.22),wave=0,baseX,baseZ,targetX,targetZ,changed=0,dim=0,weather='sun',graph=true
+ let dim=0,weather='sun',graph=true
  const friends=[],harbor=waterfront(scene)
- function sync({tiles,model,decos,night,sky,quality,season,visitors=[],town=[0,0,0],route=0}){
+ const quiet=matchMedia('(prefers-reduced-motion: reduce)')
+ function sync({tiles,decos,night,sky,quality,season,walkers=[],walkSeed=0,town=[0,0,0],route=0}){
  let update=harbor.sync(town,route)
  if(graph!==quality){graph=quality;renderer.shadowMap.enabled=quality;update=true;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
  for(let i=0;i<18;i++){
@@ -68,17 +69,41 @@ export function makeWorld(canvas,arch,fx,ready){
  l.kind=key;update=true;if(l.obj)l.g.remove(l.obj);l.obj=null;l.shade.visible=!!key
  if(key){let t=greens[key]??=plant(id,stage);l.obj=put(l.g,t.clone(),0,.34,0);l.pop=performance.now()}
  }
- const bx=tiles.length<16?-6.34:-8.16,bz=tiles.length<16?1.86:1.15
- if(petId!==model||baseX!==bx){if(pet)scene.remove(pet)
- baseX=targetX=bx;baseZ=targetZ=bz;petId=model;pet=put(scene,makePet(T,model),bx,0,bz);pet.scale.setScalar(1.21);update=true}
- for(let k=0;k<visitors.length;k++){
- const {model,x,z}=visitors[k],previous=friends[k]
- if(previous&&previous.model===model&&previous.x===x&&previous.z===z)continue
- if(previous){scene.remove(previous.mesh);scene.remove(previous.shade)}
- let mesh=put(scene,makePet(T,model),x,0,z);mesh.scale.setScalar(k?1.03:.87)
- friends[k]={model,x,z,mesh,shade:contact(scene,x,z,1.9,1.16)}
- update=true
+ // Give the walking paths back to new plots as the page fills up.
+ const n=tiles.length,narrow=n>15&&W/scale<18.9
+ const paths=[
+   n<=15?[[-6,1.8],[-6.2,-.45],[-5.9,2.93],[-6.39,1.55]]:[[-8.27,1.61],[-8.31,-.45],[-8.22,2.55]],
+   n<=12?[[5.99,2.44],[6.15,-.52],[6.25,1.6],[6.03,3.1]]:[[3.17,-3.6],[1.66,-3.68],[4.55,-3.62]],
+   n<=12?[[.1,-3.69],[2.92,-3.78],[-2.8,-3.63]]:[[-3.1,-3.69],[-4.55,-3.78],[-1.45,-3.63]]
+ ]
+ if(narrow){
+  paths[0]=[[0,-3.71],[-1.1,-3.77],[1.1,-3.69]]
+  paths[1]=[[3.71,-3.62],[2.95,-3.75],[4.79,-3.66]]
+  paths[2]=[[-3.71,-3.66],[-4.79,-3.78],[-2.95,-3.63]]
  }
+ if(n<=8){
+  paths[0]=[[-5.86,2.31],[-3.86,1.6],[-4.6,-.9],[-6.04,.6],[-5.15,2.97]]
+  paths[1]=[[5.74,2.78],[4.2,.99],[5.16,-1.23],[6.57,1.43],[4.54,2.61]]
+  if(n>6)paths[0]=[[-5.99,1.56],[-6,-1.06],[-6.17,2.8]]
+  if(n>7)paths[1]=[[6,2.5],[6.11,-.63],[6.05,1.67]]
+ }
+ for(let k=friends.length-1;k>=0;k--){
+  const prev=friends[k]
+  if(prev.id===walkers[k]?.id&&prev.n===n&&prev.narrow===narrow&&prev.seed===walkSeed)continue
+  scene.remove(prev.mesh,prev.shade);prev.mesh.userData.release?.()
+  friends[k]=null;update=true
+ }
+ friends.length=walkers.length
+ walkers.forEach(({id,model},k)=>{
+  if(friends[k])return
+  const path=paths[k],height=(k===0?2.66:2.34)*(n>12?.84:1)
+  const [x,z]=path[0],mesh=put(scene,makePet(T,model),x,0,z)
+  mesh.scale.setScalar(height/(model>=100?2.44:1))
+  mesh.rotation.order='YXZ';mesh.rotation.x=-.26
+  friends[k]={id,n,narrow,seed:walkSeed,mesh,path,height,idx:1+Math.floor(Math.random()*(path.length-1)),wait:1.45+k*.69,joy:0,
+   shade:contact(scene,x,z,height*.87,height*.47)}
+  update=true
+ })
  for(let k=0;k<XZ.length;k++){
  const id=decos[k],old=furniture[k]
  if(old?.id===id)continue;if(old)scene.remove(old.mesh)
@@ -90,9 +115,17 @@ export function makeWorld(canvas,arch,fx,ready){
  fill.intensity=1.84-dim*.41;fill.color.set(dim?0xa3beff:0xfffbff)
  if(update)renderer.shadowMap.needsUpdate=true
  }
- function react(i){
- wave=performance.now()
- if(i!=null){let [x,y,z]=coord(i);targetX=baseX+.48;targetZ=z}
+ function react(i,id){
+  const f=id?friends.find(f=>f.id===id):friends[0]
+  if(f){f.joy=1.5;f.wait=1.6}
+ }
+ function bindSpots(nodes){
+  friends.forEach((f,i)=>{f.button=nodes[i];pin(f)})
+ }
+ function pin(f){
+  if(!f.button)return
+  const p=f.mesh.position,[x,y]=screen(p.x,f.height*.54,p.z-f.height*.13)
+  f.button.style.left=x+'px';f.button.style.top=y+'px'
  }
  const wind=Array.from({length:62},()=>[Math.random(),Math.random(),Math.random()])
  const rain=Array.from({length:140},()=>[Math.random(),Math.random()])
@@ -129,23 +162,27 @@ export function makeWorld(canvas,arch,fx,ready){
  let dt=Math.min(.15,(ms-last)*.001),t=ms*.001;last=ms
  harbor.frame(t)
  if(rotor)rotor.rotation.z=.76-(weather==='wind'?.63:.23)*t
- friends.forEach(({mesh,x,z},k)=>{
- mesh.position.x=x+.14*sin(t*1.18+k*7)
- mesh.position.z=z+.083*cos(t*1.18+k*7)
- mesh.rotation.y=(k?-.3:.15)+.14*cos(t*1.18+k)
- mesh.position.y=.052*Math.abs(sin(t*1.98+k*3))
- if(mesh.userData.head)mesh.userData.head.rotation.z=.094*sin(t*1.72+4*k)
+ friends.forEach((f,k)=>{
+  const {mesh,path,shade}=f,p=mesh.position
+  const [x,z]=path[f.idx],dx=x-p.x,dz=z-p.z,len=Math.hypot(dx,dz)
+  const idle=quiet.matches||f.wait>0||f.joy>0||f.button?.matches(':hover,:focus-visible,:active')
+  if(!idle&&len<.025){
+   f.idx=(f.idx+1+Math.floor(Math.random()*(path.length-1)))%path.length
+   f.wait=1.9+Math.random()*3.9
+  }
+  const moving=!idle&&len>=.025
+  if(moving){
+   const r=Math.min(1,dt*(1.19+.12*k)/len)
+   p.x+=dx*r;p.z+=dz*r
+  }
+  const angle=moving?Math.atan2(dx,dz):.14*sin(t*.92+k)+.09
+  const diff=angle-mesh.rotation.y
+  mesh.rotation.y+=Math.atan2(sin(diff),cos(diff))*Math.min(1,dt*6.2)
+  mesh.rotation.x+=((moving?-.075:-.26)-mesh.rotation.x)*Math.min(1,dt*4)
+  if(!quiet.matches)mesh.userData.animate?.(dt,f.joy>0?'Joy':moving?'Walk':'Idle')
+  f.wait-=dt;f.joy-=dt
+  shade.position.x=p.x;shade.position.z=p.z;pin(f)
  })
- if(pet){
- if(ms-wave>1860){targetX=baseX;targetZ=baseZ}
- let dx=targetX-pet.position.x,dz=targetZ-pet.position.z,len=Math.hypot(dx,dz),move=len>.07,fr=Math.min(1,dt*4.7/(len||1))
- if(move){pet.position.x+=dx*fr;pet.position.z+=dz*fr;renderer.shadowMap.needsUpdate=true}
- pet.position.y=move?Math.abs(sin(t*12))*.15:.024*sin(t*2.9)+Math.max(0,1-(ms-wave)/650)*Math.abs(sin((ms-wave)*.008))*.49
- pet.rotation.y=.13+sin(t*1.24)*.083+(move?.31:.03)
- petShadow.position.x=pet.position.x;petShadow.position.z=pet.position.z
- let {head,feet}=pet.userData;if(head)head.rotation.z=.063*sin(t*2.14)+(ms-wave<620?.15:0)
- feet?.forEach((o,i)=>{o.rotation.x=move?(i?-1:1)*.6*sin(t*12):0})
- }
  for(let l of lands)if(l.obj&&l.pop){
  let a=clamp((ms-l.pop)/397);l.obj.scale.setScalar(.5+a*.5+.32*sin(a*pi))
  if(a===1){l.pop=0;renderer.shadowMap.needsUpdate=true}
@@ -156,6 +193,6 @@ export function makeWorld(canvas,arch,fx,ready){
  }
  requestAnimationFrame(frame)
  return {screen,resize,get scale(){return scale},get zoom(){return zoom},react,burst,sync,highlight,sleep:v=>sleep=v,
- get petpos(){return [baseX,0,baseZ]},get info(){return renderer.info.render}}
+ bindSpots,get info(){return renderer.info.render}}
 }
 

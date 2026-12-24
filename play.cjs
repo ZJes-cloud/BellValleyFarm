@@ -58,7 +58,7 @@ const snapshot=await state();console.log(snapshot.coin,snapshot.ledger,snapshot.
 await p.reload();await p.waitForSelector('body.on');await p.waitForTimeout(650)
 for(let key of ['counts','market','ledger','work','ship','lake','coin','basis','pool','bag','fields'])assert.deepEqual((await state())[key],snapshot[key])
 await skip(3600000*30);await p.waitForTimeout(920)
-await p.addInitScript(k=>{if(sessionStorage.fixture)return;sessionStorage.fixture=1;let s=JSON.parse(localStorage.getItem(k));s.coin=70000;s.star=220;s.pool.breeze.miss=89;s.pool.breeze.guarantee=true;localStorage.setItem(k,JSON.stringify(s))},KEY)
+await p.addInitScript(k=>{if(sessionStorage.fixture)return;sessionStorage.fixture=1;Math.random=()=>.55;let s=JSON.parse(localStorage.getItem(k));s.coin=70000;s.star=220;s.pool.breeze.miss=89;s.pool.breeze.guarantee=true;localStorage.setItem(k,JSON.stringify(s))},KEY)
 await p.reload();await p.waitForSelector('body.on');await p.waitForTimeout(680)
 await c('estate')
 for(let j=7;j<19;j++)await c('expand')

@@ -37,7 +37,13 @@ export const recipes=[
  ['蜜桃苏打',6,2100,362,{9:1,12:1},'foods9',52],['星夜礼篮',8,10800,1680,{19:1,24:2,18:1},'icons6',156]
 ].map(([name,level,time,value,needs,img,fee],i)=>({id:i<8?i+12:i+18,name,level,time,value,needs,img,fee}))
 export const fish=['银鳞鱼','金尾鲤','桃花鳟','青团鲀','云纹锦鲤','星河斗鱼'].map((name,i)=>({name,value:[10,14,24,32,56,98][i],id:20+i,img:'extra'+i}))
-export const items=[...crops,...recipes,...fish].sort((a,b)=>a.id-b.id)
+// No seed IDs, trade supply or recipe can generate a friendship crop.
+export const rareCrops=[
+ {id:32,name:'绒心莓',value:168,img:'heartberry',exclusive:true},
+ {id:33,name:'月铃梨',value:196,img:'moonpear',exclusive:true}
+]
+export const meals={12:36,13:32,14:41,16:61,17:78,19:92,26:29,27:43,28:55,29:54,30:69}
+export const items=[...crops,...recipes,...fish,...rareCrops].sort((a,b)=>a.id-b.id)
 for(const r of recipes){
  const input=Object.entries(r.needs).reduce((sum,[id,n])=>sum+items[id].value*n,0)
  r.fee=Math.ceil(input*.19);r.value=Math.round(input*1.47+r.fee)

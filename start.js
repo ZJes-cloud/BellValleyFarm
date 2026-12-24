@@ -18,7 +18,7 @@ export function arrival(onStart){
  <section class="book">
  <div class="binding"></div>
  <h2>选一位伙伴同行</h2>
- <div class="bonus">${img(9)}丰收季<span></span>500 金币 · 6 块农田</div>
+ <div class="bonus">${img(9)}相伴季<span></span>500 金币 · 6 块农田</div>
  <div class="faces">${pals.map((p,i)=>`<button class="portrait ${p.set==='mail'?'xmas':''}" data-pick="${i}" aria-label="${p.name}${p.rare?'，隐藏款':''}" title="${p.name}${p.rare?' · 隐藏款':''}">${img(p.img)}${p.rare?'<i>★</i>':''}</button>`).join('')}</div>
  <button type="button" class="goFarm">开始试玩 ${svg('right')}</button>
  </section></div>`

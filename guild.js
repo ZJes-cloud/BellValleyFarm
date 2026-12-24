@@ -1,6 +1,6 @@
 import {work,team,perk,theme,effects,support} from './crew.js'
 import {forecast} from './logic.js'
-import {items,recipes,crops,pals} from './catalog.js'
+import {items,recipes,crops,pals,meals} from './catalog.js'
 import {pet,exp,bondLv,count,consume,price,enough,stat,rank,fee,quota,cost,time,stage,calendar,materialCost,faceValue,multiply,DAY} from './logic.js'
 import {change,ask} from './exchange.js'
 import {img,art,fmt,esc,svg,rem} from './views.js'
@@ -27,7 +27,7 @@ const LEVELS=[
 const skillFees=[95,460,1420,3910]
 const dailies=s=>[
  ['plant','播下种子',4,'seed',2],['fish','钓到小鱼',4,'fish',2],
- [s.day%2?'order':'gift',s.day%2?'交付心愿单':'送出礼物',2,s.day%2?'orders':'pals',2],
+ [s.day%2?'order':'care',s.day%2?'交付心愿单':'送礼、喂养或招待来客',2,s.day%2?'orders':'pals',2],
  [s.day%3?'craft':'voyages',s.day%3?'取出工坊成品':'完成航运',s.day%3?2:1,s.day%3?'mill':'sail',4]
 ]
 const rewardReady=s=>dailies(s).some(([key,,n],i)=>!s.counts['daily_award'+i]&&s.counts['daily_'+key]>=n)
@@ -167,7 +167,7 @@ function fleetAction(s,cmd,key,info){
 }
 
 function warehouse(s,key){
- const n=key||'all',list=items.filter(a=>s.bag[a.id]>0&&(n==='all'||(n==='fish'?a.id>=20&&a.id<26:n==='crop'?a.id<12:a.needs)))
+ const n=key||'all',list=items.filter(a=>s.bag[a.id]>0&&(n==='all'||(n==='fish'?a.id>=20&&a.id<26:n==='crop'?a.id<12||a.exclusive:a.needs)))
  return `<div class="gcol">${line('<small>点物品进入交易。均价计入种子、加工与购入成本。</small>'+mini('guild:book','查账'))}
  ${caps([['all','全部'],['crop','农产品'],['fish','鱼获'],['food','成品']],n,'bag')}
  <div class="gxpair">${list.map(v=>{
@@ -178,17 +178,18 @@ function warehouse(s,key){
 }
 function factory(s,key,info){
  const n=info.batch||1,k=key||'all',slots=s.up[1]+1,full=s.work.length>=slots
- let list=recipes.filter(r=>k==='all'||(k==='ready'?s.lv>=r.level&&enough(s,multiply(r.needs,n)):k==='fish'?[26,27,28,31].includes(r.id):![26,27,28,31].includes(r.id)))
+ let list=recipes.filter(r=>k==='all'||(k==='meal'?!!meals[r.id]:k==='ready'?s.lv>=r.level&&enough(s,multiply(r.needs,n)):k==='fish'?[26,27,28,31].includes(r.id):![26,27,28,31].includes(r.id)))
  list.sort((a,b)=>(s.lv<a.level)-(s.lv<b.level)||a.level-b.level)
  return `<div class="gcol">
  ${line(`<b>在制 ${s.work.length}/${slots} 批</b>`+mini('build:up','扩建工位')+mini('guild:stamps','加工减费'))}
  ${s.work.length?s.work.map((w,i)=>`<div class="paper">${line(`<b>${img(items[w.id].img)} ${items[w.id].name} ×${w.n}</b>`+(Date.now()>=w.end?BTN('take:'+i,'取出成品','tiny gold'):rem(w.end)))}${bar(Date.now()-w.start,w.end-w.start)}</div>`).join(''):''}
  ${line('<div class="row">每批 '+[1,3,5].map(q=>BTN('batch:'+q,q+' 件',n===q?'tiny gold':'tiny mild')).join('')+'</div><small>续制每件省时 14%</small>')}
- ${caps([['all','全部'],['food','田园'],['fish','渔获'],['ready','材料齐全']],k,'mill')}
+ ${caps([['all','全部'],['food','田园'],['fish','渔获'],['meal','餐点'],['ready','材料齐全']],k,'mill')}
  <div class="gxpair">${list.map(r=>{
  const i=r.id,f=fee(s,i,n),req=multiply(r.needs,n),ok=enough(s,req),quoted=price(s,i),unit=f+materialCost(s,r.needs),lv=r.level>s.lv,disabled=lv||full||!ok||f*n>s.coin
  return `<div class="paper gcol recipe">${line(`<button data-a="market:${i}">${img(r.img)} ${r.name}</button><small>${fmt(time(s,i,n))}</small>`)}
  ${hold(s,req)}
+ ${meals[i]?'<small class="good">喂养 · 饱食 +'+meals[i]+' / 件</small>':''}
  <small>现卖 ${quoted} / 件　${ok?`单件成本 ${integer(unit)}　差额 ${plus(quoted-unit)}`:`加工费 ${f} / 件`}</small>
  ${BTN('cook:'+i+':'+n,lv?'Lv. '+r.level+' 解锁':!ok?'缺料 · 点材料看行情':full?'工位已满':s.coin<n*f?'加工费不足':coin(n*f)+' 制作 '+n+' 件','full',disabled)}
  </div>`

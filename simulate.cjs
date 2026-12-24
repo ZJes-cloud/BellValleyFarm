@@ -19,6 +19,7 @@ function check(){
  assert(!m.improve(s,6));assert(m.improve(s,1))
  assert(m.sow(s,2,1));tick(s,7*24*60);s=reload(s)
  assert.equal(m.stage(s.fields[2]),0);assert(!m.harvest(s,2))
+ assert(m.hungry(s.heroes.mugi));assert.equal(m.perk(s,'yield'),0);m.stock(s,13,1);assert(m.feed(s,'mugi',13))
  assert(m.water(s,2));assert(!m.water(s,2));const a=s.fields[2]
  tick(s,(a.end-a.start)/120000);s=reload(s)
  assert(s.heroes.mugi.energy<100);assert(!m.harvest(s,2))
@@ -59,22 +60,24 @@ function check(){
 }
 function gacha(){
  const s=fresh();s.star=600000
- let hit=0,base=0,bhits=0,hi=0,dup=0,forced=0,mat=0
+ let hit=0,base=0,bhits=0,bnormal=0,bhidden=0,allHidden=0,hi=0,dup=0,forced=0,mat=0
  for(let i=0;i<300000;i++){
   let key=i%2?'breeze':'mail',p=m.poolInfo(s,key).pity,idx=p.miss+1,guarantee=p.guarantee
+  const expected=m.pals.find(a=>a.set===key&&!a.rare&&!s.owned[a.id])?.id||(key==='breeze'?'mugi':'tree')
   let r=m.draw(s,key)
-  if(idx<=73){base++;if(r.id)bhits++}
+  if(idx<=73){base++;if(r.id){bhits++;if(r.rare)bhidden++;else bnormal++}}
+  if(r.rare)allHidden++
   if(r.id){
    hit++;if(r.dupe)dup++
-   if(guarantee){assert(r.rare);forced++}
+   if(guarantee&&!r.rare){assert.equal(r.id,expected);forced++}
    hi=Math.max(idx,hi)
   }else{mat+=r.dust;assert(idx<90)}
  }
- assert(Math.abs(bhits/base-.01)<.0006)
+ assert(Math.abs(bnormal/base-.05)<.0016);assert(Math.abs(bhidden/base-.01)<.0008)
  assert.equal(Object.values(s.heroes).reduce((a,h)=>a+h.extra,0),dup*3)
  assert.equal(s.dust,mat);reload(s)
  assert.equal(m.odds({miss:89}),1)
- return {rolls:300000,baseTrials:base,baseHits:bhits,basePercent:bhits/base*100,totalHits:hit,overallPercent:hit/3000,maxGap:hi,forced,dup,mat}
+ return {rolls:300000,normalPercent:100*bnormal/base,hiddenPercent:100*bhidden/base,allHidden,baseTrials:base,baseHits:bhits,basePercent:bhits/base*100,totalHits:hit,overallPercent:hit/3000,maxGap:hi,forced,dup,mat}
 }
 function scenario(n,tier,roster,developed,route){
  t=1810000800000

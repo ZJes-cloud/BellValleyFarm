@@ -1,3 +1,6 @@
+import {hungry,giftsLeft} from './crew.js'
+import {meals} from './catalog.js'
+import {pantry,chances,souvenir,returnChance} from './logic.js'
 import {jobOf,finish,jobs,theme,effects,hero,available,stats,levelXP,perk} from './crew.js'
 import {plantingPlan,baskets,pageTiles,landPrice,upgradePrice,forecast,odds} from './logic.js'
 import {standView} from './stand.js'
@@ -109,21 +112,65 @@ function roster(s,key,info){
   const h=hero(s,p.id),{lv,pts}=stats(s,p),free=available(h),end=finish(h)
   return `<div class="paper member ${picking?'':'on'}"><div class="row">${img(p.img)}<div class="spread"><b>${p.name}　Lv.${lv}</b><small>${theme(p)[0]} · ${effects[theme(p)[1]][0]}</small></div></div>
   ${bar(h.energy/100)}<small>精力 ${h.energy.toFixed(1)}　可用 ${free.toFixed(1)}　${picking?'待命':title}${end?' · 剩 '+rem(end):''}</small>
-  <div class="between">${act('tree:'+p.id,'技能树 · '+pts+' 点','tiny mild')}${act('assign:'+key+':'+p.id,picking?'上岗':'下岗','tiny '+(picking?'gold':''))}</div></div>`
+  ${snackStatus(h,p.id)}<div class="between">${act('tree:'+p.id,'技能树 · '+pts+' 点','tiny mild')}${act('assign:'+key+':'+p.id,picking?'上岗':'下岗','tiny '+(picking?'gold':''),picking&&hungry(h))}</div></div>`
  }).join('')}</div>`:`<div class="paper vacant"><b>${title}暂无伙伴</b><small>${idle.length?'点击「选择伙伴」手动安排上岗。':'如需调岗，请先去原岗位点击「下岗」。'}</small></div>`}
- <div class="paper"><b class="good">${effectDesc(s,key)}</b> ${ongoing?'· 以一小时为例':''}<p class="hint">${jobs[key][2]}消耗每人 ${jobs[key][1]} 精力。${ongoing?'可以随时下岗，精力和持续加成按已工作时间结算，原任务继续。':'仅成功结算扣精力。'} 无人上岗也可以经营。</p></div>
+ <div class="paper"><b class="good">${effectDesc(s,key)}</b> ${ongoing?'· 以一小时为例':''}<p class="hint">${jobs[key][2]}消耗每人 ${jobs[key][1]} 精力。${ongoing?'可以随时下岗，精力和持续加成按已工作时间结算，原任务继续。':'仅成功结算扣精力。'} 饱食低于 20 会暂停工作，持续任务还需预留整段工时的饱食。无人上岗也可以经营。</p></div>
  <p class="hint">每人限一个岗位，每岗最多两位。下岗后立即待命，休息 6 小时可从零回满精力。</p></div>`
 }
+
+const fullness=h=>hungry(h)?Math.min(19,Math.round(h.full)):Math.ceil(h.full)
+function snackStatus(h,id){
+ return `<div class="between flow snack ${hungry(h)?'empty':''}"><span>饱食 ${fullness(h)} / 100 ${hungry(h)?'· 饿了，暂停工作和升级':''}</span>${act('feed:'+id,'喂养','tiny '+(hungry(h)?'gold':'mild'))}</div>`
+}
+function friendship(s,a){
+ const {h}=stats(s,a),bond=s.bond[a.id]||0,left=giftsLeft(h)
+ const fruit=items[souvenir(a)],chance=returnChance(bond,h)
+ return `<section class="carecard">
+ <div class="caremeters">
+ <div class="meal ${hungry(h)?'empty':''}"><b>饱食度</b><strong>${fullness(h)} <em>/ 100</em></strong>${bar(h.full/100)}</div>
+ <div class="affinity"><b>亲密 Lv.${bondLv(s,a.id)}</b><strong>${bond} <em>/ 24</em></strong>${bar(bond/24)}</div>
+ </div>
+ <div class="caremeters">
+ ${act('feed:'+a.id,img(items[13].img)+'喂养','full mild')}
+ ${act('gift:'+a.id,img(6)+'送礼 · '+left+'/3','full pink')}
+ </div>
+ ${hungry(h)?'<p class="hungryNote">肚子饿了，吃到 20 点就能继续工作和升级。</p>':''}
+ <div class="returnHint">${img(fruit.img)}<div><b>${fruit.name} · 亲密回礼</b><small>${chance?('回礼概率 '+Math.round(chance*100)+'% · 再送至多 '+(8-h.dry)+' 次必得'):'亲密达到 18 点，就有机会收到它。'}</small></div></div>
+ </section>`
+}
+function present(s,a,meal){
+ const {h}=stats(s,a),left=giftsLeft(h),fruit=items[souvenir(a)]
+ const list=meal?pantry(s,h).map(i=>items[i]):items.filter(i=>s.bag[i.id]>0&&!i.exclusive)
+ if(!meal)list.sort((x,y)=>Number(y.id===a.fav)-Number(x.id===a.fav))
+ const full=h.full>99
+ const food=Object.keys(meals).map(id=>items[id]).filter(i=>i.level<=s.lv)
+ const note=meal?
+  (full?'已经吃饱啦，留到下次吧。':hungry(h)?'肚子咕咕叫，吃到 20 点就能工作和升级。':'空闲每小时消耗 2 点，工作每用 1 精力再消耗 0.24 点。'):
+  (left?`今天还能送 ${left} 次 · 最爱 ${items[a.fav].name}，亲密 +3`:'今天已送满 3 次，明天再来吧。')
+ const top=`<div class="caretop">${img(a.img)}<div><b>${a.name} · ${meal?'饱食 '+fullness(h)+'/100':'亲密 '+(s.bond[a.id]||0)+'/24'}</b><p>${note}</p></div>${act('pal:'+a.id,'返回','tiny mild')}</div>`
+ const cards=list.map((i,index)=>{
+  const amount=Math.min(meals[i.id]||0,100-h.full)
+  const gain=Math.min(24-(s.bond[a.id]||0),i.id===a.fav?3:1)
+  const desc=meal?full?'已吃饱':(index===0?'推荐 · ':'')+'饱食 +'+Math.floor(amount):gain?'亲密 +'+gain:'亲密已满'
+  return btn((meal?'eat:':'give:')+a.id+':'+i.id,`${img(i.img)}<b>${i.name} ×${s.bag[i.id]}</b><small class="good">${desc}</small>`,'tilecard careitem '+((meal?!index:i.id===a.fav)?'new':''),meal?full:!left)
+ })
+ const tips=meal?`<div class="paper pantry"><h3>工坊食谱 · 喂养不占送礼次数</h3><div>${food.map(i=>`<span>${img(i.img)}${i.name} +${meals[i.id]}</span>`).join('')}</div><p class="hint">优先推荐每点饱食所需基准价较低的餐点。3 份小麦可做面包，3 份草莓可做果酱。没有伙伴帮忙也能开炉。</p>${act('mill:meal','去工坊制作','gold')}</div>`:
+ `<div class="paper"><div class="returnHint">${img(fruit.img)}<div><b>${fruit.name} · 基准价 ${fruit.value} 金</b><small>专属回礼，集市仅收购</small></div></div>
+ <p class="hint">每天可送每位伙伴 3 次，本地午夜重置。普通礼物亲密 +1，最爱 +3。亲密达 18 后每次有 12% 机会回礼，满 24 后提高到 22%，连续 7 次没有回礼则下次必得。${hungry(h)?'伙伴饿了，能提升亲密，暂时没有成长经验。':''}</p></div>`
+ return wrap(meal?'分享一餐':'送一份心意',meal?items[13].img:6,
+ `<div class="gcol">${top}${list.length?gr(cards):hint(meal?'仓库里还没有可喂养的餐点。':'还没有可送的礼物，先去收获作物或钓鱼吧。')}${tips}</div>`)
+}
+
 function growth(s,p,info){
  const {lv,pts,h,nodes}=stats(s,p),next=levelXP(lv+1)
  return `<div class="gcol"><div class="paper member">
  <div class="row">${img(p.img)}<div class="spread"><div class="between"><b>${theme(p)[0]}　Lv.${lv}</b>${act('crew:'+(info.job||'farm'),'去排班','tiny mild')}</div>
  ${bar(lv===12?1:(h.xp-levelXP(lv))/(next-levelXP(lv)))}<small>成长 ${Math.floor(h.xp)} / ${lv===12?'满级':next}　精力 ${h.energy.toFixed(1)} / 100</small></div></div>
- <div class="between flow"><b>技能点 ${pts}　·　星砂 ${s.dust}</b>${act('convert:'+p.id,'20 星砂换 1 点','tiny gold',s.dust<20||h.nodes.length===10)}${act('study:'+p.id,'5 星砂修习 +40','tiny mild',s.dust<5||lv>=12)}</div></div>
+ ${snackStatus(h,p.id)}<div class="between flow"><b>技能点 ${pts}　·　星砂 ${s.dust}</b>${act('convert:'+p.id,'20 星砂换 1 点','tiny gold',hungry(h)||s.dust<20||h.nodes.length===10)}${act('study:'+p.id,'5 星砂修习 +40','tiny mild',hungry(h)||s.dust<5||lv>=12)}</div></div>
  <small>工作与修习获得经验，每级 1 点。先学上一层任一技能，两支都能学。相同加成叠加至岗位上限。</small>
  <div class="skillrows">${[0,1,2,3,4].map(r=>`<div><b>Lv.${r*2+1}</b>${nodes.slice(r*2,r*2+2).map((x,j)=>{
   let i=r*2+j,have=h.nodes.includes(i),locked=lv<x.lv||r&&!h.nodes.some(t=>(t>>1)===r-1)
-  return btn('learn:'+p.id+':'+i,`<strong>${x.name} +${x.value}%</strong><small>${jobs[x.job][0]} · ${have?'已习得 ✓':locked?'未解锁':x.points+' 点学习'} · 上限 ${effects[x.key][2]}%</small>`,'node '+(have?'learnt':''),have||!!locked||pts<x.points)
+  return btn('learn:'+p.id+':'+i,`<strong>${x.name} +${x.value}%</strong><small>${jobs[x.job][0]} · ${have?'已习得 ✓':locked?'未解锁':x.points+' 点学习'} · 上限 ${effects[x.key][2]}%</small>`,'node '+(have?'learnt':''),hungry(h)||have||!!locked||pts<x.points)
  }).join('')}</div>`).join('')}</div></div>`
 }
 
@@ -159,7 +206,7 @@ function panel(s,type,arg,info){
  case 'guild':return wrap(key==='stamps'?'职业执照':key==='book'?'收支账本':'经营厅',7,dashboard(s,key,info),balance)
  case 'sail':return wrap('远航货栈','extra15',sail(s,key,info),balance)
  case 'orders':
- return wrap('山谷心愿单',5,hint(`今日已送 ${s.delivered}/${quota(s)} 单，${rem(s.anchor+DAY-s.elapsed)} 后重置额度。每日前两次换单免费，之后每次 15 金币。`)+`<div class="col">${s.orders.map((o,k)=>card(`<div class="row"><img src="${art(pals.find(a=>a.model===o.who)?.img)}"><div class="spread"><div class="between"><h3>${pals.find(x=>x.model===o.who)?.name||'山谷居民'}的${['小纸条','野餐篮','下午茶'][k]}</h3>${act('roll:'+k,'换单'+(s.roll>=2?' 15':' 免费'),'tiny mild')}</div><div class="row flow" style="margin:8px 0">${resource(s,o.needs)}</div>${enough(s,o.needs)?`<div class="hint">本单货物成本 ${Math.round(materialCost(s,o.needs)*100)/100} 金币</div>`:'<button class="hint good" data-a="market">去交易所补货 ›</button>'}<div class="between"><div class="row flow">${money(orderCoin(s,o))}${money(o.star,9)}<small class="good">+${o.xp} 经验</small></div>${act('ship:'+k,s.delivered>=quota(s)?'额度已满':'交付','',!enough(s,o.needs)||s.delivered>=quota(s))}</div></div></div>`)).join('')}</div><div class="between flow" style="margin-top:15px">${act('seed','去播种','mild')}${act('mill','风车工坊','mild')}${act('box','去开盲盒','gold')}</div>`,stars)
+ return wrap('山谷心愿单',5,`<div class="between flow"><b>来客委托</b>${info.visit?.map((v,i)=>act('visit:'+i,v.a.name+(v.fed?' ✓':''),'tiny mild')).join('')||''}</div>`+hint(`今日已送 ${s.delivered}/${quota(s)} 单，${rem(s.anchor+DAY-s.elapsed)} 后重置额度。每日前两次换单免费，之后每次 15 金币。`)+`<div class="col">${s.orders.map((o,k)=>card(`<div class="row"><img src="${art(pals.find(a=>a.model===o.who)?.img)}"><div class="spread"><div class="between"><h3>${pals.find(x=>x.model===o.who)?.name||'山谷居民'}的${['小纸条','野餐篮','下午茶'][k]}</h3>${act('roll:'+k,'换单'+(s.roll>=2?' 15':' 免费'),'tiny mild')}</div><div class="row flow" style="margin:8px 0">${resource(s,o.needs)}</div>${enough(s,o.needs)?`<div class="hint">本单货物成本 ${Math.round(materialCost(s,o.needs)*100)/100} 金币</div>`:'<button class="hint good" data-a="market">去交易所补货 ›</button>'}<div class="between"><div class="row flow">${money(orderCoin(s,o))}${money(o.star,9)}<small class="good">+${o.xp} 经验</small></div>${act('ship:'+k,s.delivered>=quota(s)?'额度已满':'交付','',!enough(s,o.needs)||s.delivered>=quota(s))}</div></div></div>`)).join('')}</div><div class="between flow" style="margin-top:15px">${act('seed','去播种','mild')}${act('mill','风车工坊','mild')}${act('box','去开盲盒','gold')}</div>`,stars)
  case 'mill':return wrap('风车工坊',11,factory(s,key,info),balance)
 
  case 'whole':return wrap('全场管理',2,whole(s,info),balance)
@@ -168,16 +215,16 @@ function panel(s,type,arg,info){
  case 'tree':return wrap(pals.find(p=>p.id===key).name,7,growth(s,pals.find(p=>p.id===key),info))
  case 'box':{
  const id=series.some(t=>t.id===key)?key:info.series
- const {def,all,pity,missing}=poolInfo(s,id),target=all.find(a=>a.id===pity.focus)||all.find(a=>a.rare)||all[0]
- return wrap('孢绒绒盲盒屋',6,tabs(series.map(x=>[x.id,x.name]),'box',id)+`<div class="prize ${def.tone}">${img(target.img)}<div><small>定向伙伴 · ${pity.guarantee?'下位必得':'出伙伴时 50%'}</small><h2>${target.name}</h2>
- <p class="hint">下盒伙伴率 ${(odds(pity)*100).toFixed(0)}% · 最多 ${90-pity.miss} 盒出伙伴</p><div class="row flow">${act('draw:'+id,money(def.price,9)+' 单抽','',s.star<def.price)}${act('draw:'+id+':10',money(def.price*10,9)+' 十连','gold',s.star<def.price*10)}</div></div></div>
+ const {def,all,pity,missing}=poolInfo(s,id),target=all.find(a=>a.id===pity.focus)||all.find(a=>!a.rare&&!s.owned[a.id])||all.find(a=>!a.rare)||all[0],rates=chances(s,id),only=all.filter(a=>a.rare===target.rare).length===1
+ return wrap('孢绒绒盲盒屋',6,tabs(series.map(x=>[x.id,x.name]),'box',id)+`<div class="prize ${def.tone}">${img(target.img)}<div><small>${target.rare?'隐藏款':'普通款'}定向 · ${only?'同档唯一':(target.rare?pity.rareGuarantee:pity.guarantee)?'下位同档必得':'同档 50%'}</small><h2>${target.name}</h2>
+ <p class="hint">下盒普通 ${Math.round(rates.normal*100)}% · 隐藏 ${Math.round(rates.hidden*100)}% · 最多 ${90-pity.miss} 盒出伙伴</p><div class="row flow">${act('draw:'+id,money(def.price,9)+' 单抽','',s.star<def.price)}${act('draw:'+id+':10',money(def.price*10,9)+' 十连','gold',s.star<def.price*10)}</div></div></div>
  <div class="between lead flow"><span>收集 ${all.length-missing.length}/${all.length} · 星砂 ${s.dust}</span>${act('orders','赚心星','tiny mild')}${window.ART[id]?act('sheet:'+id,'全款图','tiny mild'):''}${act('odds:'+id,'开盒规则','tiny mild')}</div>
- <p class="hint lead">点下方定向按钮选择目标。基础伙伴率 1%，其他为星砂，20 星砂兑换 1 技能点。</p>`+gr(all.map(a=>`<div class="tilecard ${target===a?'new':''}">${btn('pal:'+a.id,img(a.img,'large')+'<b>'+a.name+'</b>')}<small>${a.rare?'隐藏 · ':''}${s.owned[a.id]?'已结识':'待相遇'}</small>${act('focus:'+a.id,target===a?'已定向':'定向','tiny '+(target===a?'gold':'mild'),target===a)}</div>`)),stars)
+ <p class="hint lead">点下方定向按钮选择目标。基础普通 5%，隐藏 1%，星砂 94%，20 星砂兑换 1 技能点。</p>`+gr(all.map(a=>`<div class="tilecard ${target===a?'new':''}">${btn('pal:'+a.id,img(a.img,'large')+'<b>'+a.name+'</b>')}<small>${a.rare?'隐藏 · ':''}${s.owned[a.id]?'已结识':'待相遇'}</small>${act('focus:'+a.id,target===a?'已定向':'定向','tiny '+(target===a?'gold':'mild'),target===a)}</div>`)),stars)
  }
  case 'odds':{
  const {def,pity}=poolInfo(s,key)
- return wrap('开盒规则',6,`<div class="col">${card(`<h3>${def.name}</h3><p class="desc">每盒 ${def.price} 心星。第 1–73 抽伙伴概率 1%，从第 74 抽起每次加 6 个百分点，第 90 抽必出。出伙伴后重计，两系列各自保存进度。十连按顺序独立结算。</p>`)}
- ${card('抽中伙伴后有 50% 是定向款，其余款均分另一半。若未中定向，下位伙伴必是当前定向款。切换目标保留进度。重复伙伴获得该伙伴 3 点技能点。')}
+ return wrap('开盒规则',6,`<div class="col">${card(`<h3>${def.name}</h3><p class="desc">每盒 ${def.price} 心星。普通伙伴基础概率 5%，隐藏伙伴固定 1%，星砂 94%。从第 74 抽起，普通概率每抽加 6 个百分点，至第 89 抽最高 98%。第 90 抽普通 99%、隐藏 1%，必出伙伴。出伙伴后重计，两系列各自保存进度。十连按顺序独立结算。</p>`)}
+ ${card('先判定稀有度，再在同档内定向。未指定时优先定向同档首位未收集伙伴。普通款中定向概率 50%，其余普通款均分另一半。未中定向，下位普通伙伴必为定向款。切换保留同档进度。隐藏档只有一款，定向不改变隐藏率。重复伙伴获得该伙伴 3 点技能点。')}
  ${card('未抽到伙伴时，分别有 75%、21%、4% 概率获得 1、3、8 星砂。在伙伴技能树里可换点或修习。星线来自共建活动，可在图鉴换伙伴。游戏概率独立于实物。')}
  <p>已开 ${pity.opened} 盒 · 距上次伙伴 ${pity.miss} 盒</p>${act('box:'+key,'返回盲盒屋')}</div>`,stars)
  }
@@ -190,23 +237,23 @@ function panel(s,type,arg,info){
  }
   case 'pals':
  list=pals.filter(a=>!key||key==='all'||a.set===key)
- return wrap('孢绒绒图鉴','piro0',tabs([['all','全部'],...series.map(x=>[x.id,x.tag])],'pals',key||'all')+hint(`已结识 ${stat(s,'friends')} / ${pals.length} 款 · 点击造型查看 3D 模型。${p.name} 正在同行，工作加成在排班中选择。`)+gr(list.map(a=>btn('pal:'+a.id,`${img(a.img,'large')}<h3>${a.name}</h3>${s.active===a.id?'<span class="badge">同行</span>':a.rare?'<span class="badge">隐藏</span>':''}<div class="${s.owned[a.id]?'good':'muted'}">${s.owned[a.id]?'成长 Lv. '+stats(s,a).lv:'未结识'}</div>`,'tilecard '+(s.active===a.id?'new':''))),'four'))
+ return wrap('孢绒绒图鉴','piro0',tabs([['all','全部'],...series.map(x=>[x.id,x.tag])],'pals',key||'all')+hint(`已结识 ${stat(s,'friends')} / ${pals.length} 款 · ${s.walk?rem(s.walk.until)+' 后散步换班。':''}${p.name} 正在同行，工作加成在排班中选择。`)+gr(list.map(a=>btn('pal:'+a.id,`${img(a.img,'large')}<h3>${a.name}</h3>${s.active===a.id?'<span class="badge">同行</span>':a.rare?'<span class="badge">隐藏</span>':''}<div class="${s.owned[a.id]?'good':'muted'}">${s.owned[a.id]?'Lv.'+stats(s,a).lv+' · 饱食 '+fullness(stats(s,a).h):'未结识'}</div>`,'tilecard '+(s.active===a.id?'new':''))),'four'))
  case 'sheet':{
  const v=series.find(v=>v.id===key)
  return wrap('实物全款图',6,tabs(series.filter(x=>window.ART[x.id]).map(x=>[x.id,x.name]),'sheet',key)+hint((v.physical?'实物隐藏款标注比例为 1/'+v.physical+'。':'')+'游戏概率和保底见盲盒屋。')+'<img class="sheet" alt="'+v.name+'全款图" src="'+art(key)+'">',act('box:'+key,'去开盒','tiny mild'))
  }
  case 'visit':{
  let v=info.visit[+key],a=v.a
- return wrap('今日来访',5,'<div class="col"><div class="prize '+(a.set==='breeze'?'blue':'')+'">'+img(a.img)+'<div><span class="pill">'+setName(a)+'</span><h2>'+a.name+'</h2><p class="hint">'+a.say+'</p></div></div>'+card('<p class="desc">'+(v.fed?'谢谢你准备的见面礼。明天这个时候，又会有新的朋友来访。':'可以替我准备一份小礼物吗？我也有一份惊喜送给你。')+'</p><div class="between" style="margin-top:10px">'+resource(s,v.needs)+money(v.coins)+money(3+rank(s,'friend'),9)+'</div>')+'<div class="middle">'+act('pal:'+a.id,'看 3D 造型','mild')+act('welcome:'+key,v.fed?'今日已招待':'送见面礼','gold',v.fed||!enough(s,v.needs))+'</div></div>')
+ return wrap('今日来访',5,'<div class="col"><div class="prize '+(a.set==='breeze'?'blue':'')+'">'+img(a.img)+'<div><span class="pill">'+setName(a)+'</span><h2>'+a.name+'</h2><p class="hint">'+a.say+'</p></div></div>'+card('<p class="desc">'+(v.fed?'谢谢你准备的见面礼。明天这个时候，又会有新的朋友来访。':'能帮忙备两份作物吗？完成委托不占伙伴送礼次数。')+'</p><div class="between" style="margin-top:10px">'+resource(s,v.needs)+money(v.coins)+money(3+rank(s,'friend'),9)+'</div>')+'<div class="middle">'+act('pal:'+a.id,'看 3D 造型','mild')+act('welcome:'+key,v.fed?'今日已招待':'交付作物','gold',v.fed||!enough(s,v.needs))+'</div></div>')
  }
  case 'pal':{
  const a=pals.find(x=>x.id===key)||p,own=!!s.owned[a.id],n=a.rare?24:12
  const ix=pals.indexOf(a),prev=pals[(ix+pals.length-1)%pals.length],next=pals[(ix+1)%pals.length]
- return wrap(a.name,a.img,`<div class="prize turn ${a.set==='breeze'?'blue':''}"><div id="showroom"></div>${btn('pal:'+prev.id,svg('right'),'round back',false,'上一款')}${btn('pal:'+next.id,svg('right'),'round forward',false,'下一款')}<span class="pill">${ix+1} / ${pals.length}　拖动旋转</span></div><div class="between lead"><b>${setName(a)}${a.rare?' · 隐藏':''}</b><div class="good">${skillText(s,a)}</div></div><div class="col">${own?act('tree:'+a.id,'伙伴成长 · 学习技能　'+stats(s,a).pts+' 点','gold full'):''}${card(`<p class="desc">${a.story}</p>`)}${own?card(`<div class="between"><h3>亲密 Lv. ${bondLv(s,a.id)}</h3><span class="hint">${Math.min(24,s.bond[a.id]||0)} / 24</span></div>${bar((s.bond[a.id]||0)/24)}<div style="margin-top:10px" class="between"><span class="hint">最爱 ${item(a.fav)} · ${bondLv(s,a.id)===5?'亲密已满':'亲密 +'+Math.min(3,24-(s.bond[a.id]||0))}</span>${act('gift:'+a.id,'送礼物','tiny gold')}</div>`):card(`拥有 ${s.thread} 根星线 · 定向兑换需要 ${n} 根`)}<div class="middle">${act('pals','图鉴','mild')}${own?act('equip:'+a.id,s.active===a.id?'正在同行':'一起去农场','',s.active===a.id):act('exchange:'+a.id,'兑换','',s.thread<n)}${a.set!=='home'?act('box:'+a.set,'看系列','mild'):''}</div></div>`)
+ return wrap(a.name,a.img,`<div class="prize turn ${a.set==='breeze'?'blue':''}"><div id="showroom"></div>${btn('pal:'+prev.id,svg('right'),'round back',false,'上一款')}${btn('pal:'+next.id,svg('right'),'round forward',false,'下一款')}<span class="palcount">${ix+1} / ${pals.length}　拖动旋转</span>${a.model>=100?'':`<span class="motions"><button data-motion="Idle" aria-pressed="true">待机</button><button data-motion="Walk" aria-pressed="false">散步</button><button data-motion="Joy" aria-pressed="false">收礼</button></span>`}</div><div class="between lead"><b>${setName(a)}${a.rare?' · 隐藏':''}</b><div class="good">${skillText(s,a)}</div></div><div class="col">${own?friendship(s,a):''}${own?act('tree:'+a.id,'伙伴成长 · 学习技能　'+stats(s,a).pts+' 点','gold full'):''}${card(`<p class="desc">${a.story}</p>`)}${own?'':card(`拥有 ${s.thread} 根星线 · 定向兑换需要 ${n} 根`)}<div class="middle">${act('pals','图鉴','mild')}${own?act('equip:'+a.id,s.active===a.id?'正在同行':'一起去农场','',s.active===a.id):act('exchange:'+a.id,'兑换','',s.thread<n)}${a.set!=='home'?act('box:'+a.set,'看系列','mild'):''}</div></div>`)
  }
- case 'gift':{
- let a=pals.find(x=>x.id===key),available=items.filter(i=>s.bag[i.id]>0)
- return wrap('给'+a.name+'送礼',6,hint(`送出一份物品，亲密 +1。${items[a.fav].name} 是最爱，亲密 +3。每 6 点升级一次。亲密满级后仍可送礼完成任务，成长满级后不再获得经验。`)+(available.length?gr(available.map(i=>btn(`give:${a.id}:${i.id}`,`${img(i.img)}${i.name} ×${s.bag[i.id]}<b class="good">${bondLv(s,a.id)===5?'亲密已满':'+'+Math.min(24-(s.bond[a.id]||0),i.id===a.fav?3:1)+' 亲密'}</b>`,'tilecard'))):act('close','去收获作物')))
+ case 'feed':case 'gift':{
+ const a=pals.find(x=>x.id===key)
+ return a&&s.owned[key]?present(s,a,type==='feed'):wrap('伙伴',6,hint('请先结识这位伙伴。'))
  }
  case 'build':{
  let n=s.fields.length
@@ -232,13 +279,14 @@ function panel(s,type,arg,info){
  ['养成','经营厅里有六种职业执照，达标后付学费即可永久提升效率。升级后给伙伴加点，八种工作各能指派两名伙伴。'],
  ['收获与播种','点成熟作物就能收获。点空地选种，选好后可连续点空地播种。底栏前三个工具都有批量操作，限当前页，干种子不计时。'],
  ['收入和心星','本日累计收获达首次收获时田地总数的 1、3、6 倍，自动发放 4、6、10 心星。心愿单也有心星。工坊能把原料变成成品，批量制作更省时。市场缺货时直接卖原材料也许更划算。点日历看节庆。'],
- ['招待来客','每天有两只孢绒绒到访，点它们送出两份作物。每次回礼包含至少 3 颗心星和金币，换日再来。'],
+ ['招待来客','心愿单里每天有两张来客委托，交付两份作物。每次回礼包含至少 3 颗心星和金币，换日再来。'],
+ ['散步与喂养','同行伙伴和最多两位已结识伙伴每隔 1 至 2 小时换一轮散步。点地图上的伙伴或图鉴，可喂工坊餐点、送礼。饱食不足 20 时无法工作和升级，每位伙伴每天可收三份礼物，本地午夜重置。亲密到 18 后有机会收到绒心莓或月铃梨。'],
  ['给伙伴送礼','盲盒可用心星开启。给伙伴送东西提升亲密，伙伴默认待命，手动上岗后技能生效。每人限一岗，随时可下岗，休息 6 小时回满。盲盒屋可查概率与保底。'],
  ['放松一下','点码头去钓鱼，点房子看统计，点风铃看手记。伙伴休息时也可以工作，作物不会枯萎。破产且无在田作物时，第一块胡萝卜可免费种。'],
  ['操作与保存','数字 1–7 切换底栏，空格执行批量操作，Esc 退出工具或弹窗。进度自动存在当前浏览器，换设备、更新版本前请先到设置导出存档。']
  ].map(([k,v])=>card(`<h3>${k}</h3><p class="desc">${v}</p>`)).join('')}${act('close','回农场')}</div>`)
  case 'settings':
- return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.0.2　丰收季 · 非官方试玩版</p></div>`)
+ return wrap('农场设置',12,`<div class="col">${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.1.0　相伴季 · 非官方试玩版</p></div>`)
  case 'confirm':
  return wrap('确认更换存档',5,`<div class="col">${card(info.file?`将导入 ${esc(info.file.name)}，等级 ${info.file.lv}。当前农场进度会被覆盖。`:'重新开始将清空本机当前的农场进度与伙伴收藏。')}<div class="middle">${act('export','先导出','mild')}${act('settings','取消')}${act('replace','确认覆盖','pink')}</div></div>`)
  case 'fish':return wrap('涟漪池塘',13,fisheryView(s,key,info),balance)

@@ -110,7 +110,7 @@ internal sealed class Launcher : Form {
         var icon=new PictureBox{Image=Image.FromStream(typeof(Launcher).Assembly.GetManifestResourceStream("logo.png")),SizeMode=PictureBoxSizeMode.Zoom};
         Add(icon,"",29,26,64,64);
         Add(new Label{Font=new Font(Font.FontFamily,19,FontStyle.Bold)},Install.Title,104,19,410,44);
-        Add(new Label{ForeColor=Color.Sienna},"丰收季     /     v"+Updater.Number(Updater.Current)+(setup?"     ·     安装向导":"     ·     游戏启动器"),108,64,385,34);
+        Add(new Label{ForeColor=Color.Sienna},"相伴季     /     v"+Updater.Number(Updater.Current)+(setup?"     ·     安装向导":"     ·     游戏启动器"),108,64,385,34);
         Add(new Label(),setup?"安装到当前用户，创建桌面与开始菜单快捷方式":"启动时和运行期间每 4 小时检查更新，自动下载并安装。",31,113,477,30);
         if(setup){
             Add(new TextBox{ReadOnly=true,BorderStyle=BorderStyle.FixedSingle,BackColor=Color.White},Install.Folder,33,146,463,28);

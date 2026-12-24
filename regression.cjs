@@ -83,7 +83,7 @@ assert.equal(m.plantingPlan(s,0).total,0);assert(m.sow(s,0,0));assert(!m.sow(s,1
 assert(m.water(s,0));assert(!m.assign(s,'orders','mugi'));assert(m.assign(s,'farm','mugi'))
 wait(s,15);assert(m.harvest(s,0,true));assert(!m.harvest(s,0,true));assert(s.coin>0)
 assert(m.assign(s,'orders','mugi'));assert.equal(m.perk(s,'yield'),0)
-s.bond.mugi=24;m.stock(s,0,1);assert.deepEqual(m.give(s,'mugi',0),{plus:0,xp:18});assert(!m.give(s,'mugi',0));assert.equal(s.counts.gift,1)
+s.bond.mugi=24;m.stock(s,0,1);assert.equal(m.give(s,'mugi',0).xp,18);assert(!m.give(s,'mugi',0));assert.equal(s.counts.gift,1)
 s=start();s.lv=10;s.coin=1000000
 for(const item of m.items)m.stock(s,item.id,2000,item.value)
 assert(m.assign(s,'mill','mugi'))
@@ -95,7 +95,7 @@ for(const rec of m.recipes){
   assert(m.take(s,0));assert(!m.take(s,0));assert.equal(s.bag[rec.id],qty+n);s=reload(s);unique(s)
  }
 }
-assert(m.assign(s,'mill','mugi'));assert(m.assign(s,'town','mugi'))
+assert(m.assign(s,'mill','mugi'));assert(m.hungry(s.heroes.mugi));assert(!m.assign(s,'town','mugi'));assert(m.feed(s,'mugi',17));assert(m.assign(s,'town','mugi'))
 for(let i=0;i<3;i++)for(let n=0;n<5;n++){
  const cmd='village:build_'+i+'_'+n+'_0'
  assert(m.townAction(s,cmd,{}).ok);const prev=JSON.stringify(s)
@@ -139,7 +139,7 @@ assert(!m.marketAction(s,cmd).ok);assert.equal(JSON.stringify(s),before)
 let checks=0
 for(const state of [start(),s]){
  const meta={save:true,series:'breeze',seed:0,slot:null}
- const screens=['seed','bag','town','town:fair','guild','guild:book','guild:stamps','orders','whole','estate','mill','pals','box','build','build:decor','quest','calendar','help','home','settings','fish','stand','confirm','market','market:log','sail:0','sail:1','sail:2']
+ const screens=['gift:mugi','feed:mugi','tree:mugi','seed','bag','town','town:fair','guild','guild:book','guild:stamps','orders','whole','estate','mill','pals','box','build','build:decor','quest','calendar','help','home','settings','fish','stand','confirm','market','market:log','sail:0','sail:1','sail:2']
  for(const job of Object.keys(m.jobs))screens.push('crew:'+job)
  for(const set of m.series)screens.push('box:'+set.id,'odds:'+set.id,'sheet:'+set.id)
  for(const p of m.pals)screens.push('pal:'+p.id)

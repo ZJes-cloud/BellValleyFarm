@@ -15,7 +15,7 @@ const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)
 const ownKeys=(o,names)=>plain(o)&&Object.keys(o).length===names.length&&names.every(k=>Object.hasOwn(o,k))
 const units=(s,id)=>s.bag[id]||0
 const basis=(s,id)=>s.basis?.[id]||0
-const category=id=>items[id]?.needs?'food':id<crops.length?'crop':'fish'
+const category=id=>items[id]?.needs?'food':id<crops.length||items[id]?.exclusive?'crop':'fish'
 const labels={all:'全部',crop:'农作物',food:'工坊成品',fish:'水产'}
 
 export const freshMarket=()=>({profit:0,book:{},log:[]})
@@ -74,6 +74,7 @@ function activity(s,id,t){
   return {load:Math.max(0,load-Math.max(0,t-when)*absorption(s,id)),bought:when===t?bought:0,when}
 }
 function quota(id){
+  if(items[id]?.exclusive)return 0
   if(category(id)==='fish')return id<24?4:0
   if(category(id)==='food')return items[id].level<=4?2:0
   return 8
@@ -127,7 +128,7 @@ export function quote(s,id,n,side,at=Date.now()){
   let why=''
   if(a.when>t)why='请检查设备时间，当前时间早于上次成交'
   else if(buy){
-    if(!caps.limit)why=category(id)==='fish'?'稀有水产只接受卖出，可到池塘垂钓':'高级成品只接受卖出，可到工坊制作'
+    if(!caps.limit)why=items[id].exclusive?'仅由亲密 Lv.4 以上伙伴回赠，集市只收购':category(id)==='fish'?'稀有水产只接受卖出，可到池塘垂钓':'高级成品只接受卖出，可到工坊制作'
     else if(!unit)why='农场 Lv. '+items[id].level+' 解锁进货'
     else if(n>caps.room)why='进货后单品库存上限为 '+HOLD_LIMIT+' 份'
     else if(n>caps.left)why='本期全场进货额度只剩 '+caps.left+' 份'
@@ -293,7 +294,7 @@ function product(s,id,ui,t,at){
       `<span>成本 ${fmt(cost)}</span><span>盈亏 ${gain(profit)}</span>`}
     </div>
   </div>`
-  const purchase=unit?`${fmt(unit)} / 份`:quota(id)?'Lv.'+i.level+' 解锁':'暂不供应'
+  const purchase=unit?`${fmt(unit)} / 份`:quota(id)?'Lv.'+i.level+' 解锁':i.exclusive?'仅来自亲密回礼':'暂不供应'
   const act=`<section class="ex-panel ex-deal">
     <div class="ex-side">
       ${toggle('ex:side:'+id+':sell','卖出<b>'+fmt(price(s,id,at))+' / 份</b>',!buy)}

@@ -1,3 +1,6 @@
+import {walkers,validWalk} from './walk.js'
+import {giftDate,giftsLeft,hungry} from './crew.js'
+import {meals} from './catalog.js'
 import {levelXP,setup,settle,perk,team,work,hero,validCrew,support} from './crew.js'
 import {items,crops,recipes,pals,skills,series,missions} from './catalog.js'
 import {freshMarket,checkMarket} from './exchange.js'
@@ -14,7 +17,7 @@ const init=()=>({
  fields:[1,2,null,3,0,null].map((id,i)=>id==null?null:{id,paid:crops[id].cost,rotate:false,start:i===3?0:Date.now()-3600000,end:i===3?0:Date.now()-1,wet:i!==3,help:0}),
  page:0,tiers:Array(6).fill(1),carry:{},change:0,dust:0,heroes:{},teams:{},manualCrew:false,coop:false,
  anchor:Date.now(),purse:500,ledger:{income:0,outlay:0,rows:[]},delivered:0,town:[0,0,0],soil:Array(6).fill(null),ship:null,market:freshMarket(),lake:freshLake(),basis:{},
- guests:{},options:{music:true,sfx:true,quality:true,volume:.5},holiday:{},roll:0,goal:0
+ walk:null,guests:{},options:{music:true,sfx:true,quality:true,volume:.5},holiday:{},roll:0,goal:0
 })
 
 function checkSave(a){
@@ -25,8 +28,11 @@ function checkSave(a){
  const no=()=>{throw Error('存档数据不完整')}
  if(!obj(a)||![1,2,3].includes(a.version)||typeof a.name!=='string'||a.name.length>24||!num(a.lv,1,1000000)||!num(a.day,1)||!num(a.elapsed,0,DAY)||!num(a.quest,0,1e8)||!num(a.xp,0,1e9)||!['coin','star','thread','roll','goal'].every(k=>num(a[k])))no()
  if(!Array.isArray(a.fields)||(a.version===3?a.fields.length<6:![12,15,18].includes(a.fields.length))||!a.fields.every(v=>v===null||obj(v)&&num(v.id,0,crops.length-1)&&num(v.start,0,1e14)&&num(v.end,0,1e14)&&typeof v.wet==='boolean'))no()
- if(!dict(a.owned,safe)||!pals.some(p=>a.owned[p.id]>0)||!dict(a.record,safe)||!dict(a.counts,safe)||!dict(a.holiday,safe)||!dict(a.bag,safe)||!dict(a.bond,safe)||!dict(a.pool,v=>obj(v)&&num(v.dup)&&num(v.opened)&&num(v.miss)))no()
+ if(!dict(a.owned,safe)||!pals.some(p=>a.owned[p.id]>0)||!dict(a.record,safe)||!dict(a.counts,safe)||!dict(a.holiday,safe)||!dict(a.bag,safe)||!dict(a.bond,safe)||!dict(a.pool,v=>obj(v)&&num(v.dup)&&num(v.opened)&&num(v.miss)&&
+ (v.guarantee===undefined||typeof v.guarantee==='boolean')&&(v.focus===undefined||typeof v.focus==='string')&&
+ (v.rareGuarantee===undefined||typeof v.rareGuarantee==='boolean')))no()
  if(Object.keys(a.bag).some(id=>!items[id]||String(+id)!==id))no()
+ if(!validWalk(a))no()
  if(a.guests!==undefined&&!dict(a.guests,safe))no()
  if(!obj(a.options)||!['sfx','music','quality'].every(k=>typeof a.options[k]==='boolean')||!Number.isFinite(a.options.volume)||a.options.volume<0||a.options.volume>1)no()
  if(!Array.isArray(a.up)||a.up.length!==4||!a.up.every(i=>num(i,0,3))||!Array.isArray(a.orders)||a.orders.length!==3||!a.orders.every(v=>obj(v)&&dict(v.needs,n=>num(n,1,100))&&Object.keys(v.needs).every(k=>items[k])&&num(v.who)&&num(v.coin)&&num(v.xp)&&num(v.star)))no()
@@ -88,6 +94,7 @@ export function calendar(s){
  return {season,day,sky,night:hh>=20||hh<5,hour:String(hh).padStart(2,'0')+':'+String(min%60).padStart(2,'0')}
 }
 export function count(s,key,n=1){s.counts[key]=(s.counts[key]||0)+n
+ if(['gift','feed','welcome'].includes(key))s.counts.daily_care=(s.counts.daily_care||0)+n
  if(['plant','order','fish','craft','voyages','harvest','gift'].includes(key))s.counts['daily_'+key]=(s.counts['daily_'+key]||0)+n
 }
 export function stat(s,key){
@@ -113,6 +120,7 @@ export function exp(s,n){
  return gained
 }
 export function advance(s,now=Date.now()){
+ if(s.welcomed)walkers(s,now)
  for(const h of Object.values(s.heroes))settle(h,now)
  const delta=Math.max(0,now-s.anchor)
  const total=s.elapsed+delta
@@ -136,7 +144,7 @@ export const rank=(s,k)=>Math.min(4,Math.max(0,s.counts['seal_'+k]||0))
 export const quota=s=>6+rank(s,'order')
 export function stock(s,id,n=1,unit=0,source=''){
  const qty=s.bag[id]||0
- if(!items[id]||!Number.isSafeInteger(n)||qty+n<0||!Number.isFinite(unit)||unit<0)return false
+ if(!items[id]||items[id].exclusive&&n>0&&source!=='friendship'||!Number.isSafeInteger(n)||qty+n<0||!Number.isFinite(unit)||unit<0)return false
  if(n>0){
   s.basis[id]=((s.basis[id]||0)*qty+unit*n)/(n+qty)
   if(source!=='buy'&&source!=='market')s.record[id]=(s.record[id]||0)+n
@@ -206,13 +214,42 @@ export function plantingPlan(s,id){
  const num=free?1:Math.min(empty,Math.floor(s.coin/unit))
  return {unit,empty,num,free,total:free?0:num*unit}
 }
+export function pantry(s,h){
+ // Choose a cost-effective portion, counting only the nutrition that fits.
+ const perPoint=id=>items[id].value/Math.max(.01,Math.min(meals[id],100-h.full))
+ return Object.keys(meals).map(Number).filter(id=>s.bag[id]>0)
+  .sort((a,b)=>perPoint(a)-perPoint(b)||a-b)
+}
+export function feed(s,k,id){
+ if(!Number.isInteger(id)||!Object.hasOwn(meals,id)||!s.owned[k]||!pals.some(p=>p.id===k))return null
+ const h=hero(s,k);settle(h)
+ const amount=Math.min(meals[id],100-h.full)
+ if(amount<1||!s.bag[id]||!stock(s,id,-1))return null
+ h.full=Math.min(100,h.full+amount)
+ count(s,'feed')
+ return {amount}
+}
+export const returnChance=(bond,h)=>bond<18?0:h.dry>=7?1:bond>=24?.22:.12
+export const souvenir=p=>p.set==='mail'?33:32
 export function give(s,k,id){
  const p=pals.find(a=>a.id===k)
- if(!p||!s.owned[k]||!s.bag[id]||!stock(s,id,-1))return null
+ if(!p||!s.owned[k]||!Number.isInteger(id)||!items[id]||items[id].exclusive||!s.bag[id])return null
+ const h=hero(s,k);settle(h)
+ const left=giftsLeft(h)
+ if(!left||!stock(s,id,-1))return null
+ h.gifts=4-left;h.giftDay=Math.max(h.giftDay,giftDate(h.at))
  const affection=id===p.fav?3:1,plus=Math.max(0,Math.min(24-(s.bond[k]||0),affection))
- const h=hero(s,k),xp=Math.min(affection*6,Math.max(0,levelXP(12)-Math.ceil(h.xp)))
+ const xp=hungry(h)?0:Math.min(affection*6,Math.max(0,levelXP(12)-Math.ceil(h.xp)))
  h.xp+=xp;s.bond[k]=(s.bond[k]||0)+plus;count(s,'gift')
- return {plus,xp}
+ const chance=returnChance(s.bond[k],h),result={plus,xp}
+ if(chance){
+  if(Math.random()<chance){
+   result.reward=souvenir(p)
+   stock(s,result.reward,1,0,'friendship')
+   count(s,'souvenir');h.dry=0
+  }else h.dry++
+ }
+ return result
 }
 function sow(s,i,id){
  if(!crops[id]||s.fields[i]!==null||s.lv<crops[id].level)return false
@@ -281,20 +318,30 @@ export function poolInfo(s,key){
  return {def,all,rare,common,pity,missing}
 }
 
-const odds=pity=>pity.miss>=89?1:Math.min(1,.01+.06*Math.max(0,pity.miss-72))
+// The 90-box guarantee is for any companion. Only the ordinary interval
+// expands during soft pity. The hidden interval stays at 1% even at box 90.
+const odds=pity=>pity.miss>=89?1:Math.min(.99,(6+6*Math.max(0,pity.miss-72))/100)
+export function chances(s,key){
+ const {pity,rare,common}=poolInfo(s,key)
+ const hidden=rare.length ? .01 : 0
+ return {hidden,normal:common.length?(rare.length?Math.round(odds(pity)*100-1)/100:pity.miss>=89?1:Math.min(.99,(5+6*Math.max(0,pity.miss-72))/100)):0}
+}
 function draw(s,key){
- const {def,all,pity}=poolInfo(s,key)
+ const {def,all,pity,rare,common}=poolInfo(s,key)
  if(!def||s.star<def.price||!all.length)return null
+ const {hidden,normal}=chances(s,key)
  s.star-=def.price;count(s,'draw')
  pity.opened++;s.pool[key]=pity
- if(Math.random()>=odds(pity)){
-  pity.miss++
+ const roll=Math.random(),secret=roll<hidden
+ if(!secret&&roll>=Math.round((hidden+normal)*100)/100){
+  pity.miss=Math.min(89,pity.miss+1)
   const u=Math.random(),dust=u<.04?8:u<.25?3:1
   s.dust+=dust;return {dust,set:key}
  }
- const target=all.find(p=>p.id===pity.focus)||all.find(p=>p.rare)||all[0]
- const p=pity.guarantee||all.length===1||Math.random()<.5?target:pick(all.filter(p=>p!==target))
- pity.guarantee=p!==target;pity.miss=0
+ const grade=secret?rare:common,flag=secret?'rareGuarantee':'guarantee'
+ const target=grade.find(p=>p.id===pity.focus)||grade.find(p=>!s.owned[p.id])||grade[0]
+ const p=pity[flag]||grade.length===1||Math.random()<.5?target:pick(grade.filter(p=>p!==target))
+ pity[flag]=p!==target;pity.miss=0
  const dupe=!!s.owned[p.id]
  s.owned[p.id]=(s.owned[p.id]||0)+1
  if(dupe){hero(s,p.id).extra+=3;pity.dup++}else hero(s,p.id)
