@@ -1,0 +1,89 @@
+
+/* Sea trading season */
+.economy{position:absolute;top:48%;left:1.48em;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:1em}
+.economy .sticker img{height:3.52em;width:3.84em}
+.economy .sticker{font-size:.96em}
+.economy .sticker b{margin-top:-.22em}
+.gcol{display:flex;flex-direction:column;align-items:stretch;gap:.78em;min-width:0}
+.gcol .tabs{margin-bottom:0}
+.gcol>small,.gline>small,.recipe small,.gmetrics small{font-weight:600;color:#866442;line-height:1.5}
+.gcol .hint{line-height:1.57}
+.gline{display:flex;flex-wrap:wrap;gap:.41em;align-items:center;justify-content:space-between}
+.gline>.row{flex-wrap:wrap}
+.gbanner{display:flex;align-items:center;justify-content:space-between;overflow:hidden;isolation:isolate;position:relative;min-height:7.5em;padding:.8em 1.4em;border-radius:1.52em;border:.124em solid #a0b875;color:#435927;background:linear-gradient(125deg,#f3f5c4 4%,#dfeead 50%,#9dca89)}
+.gbanner:before{content:"";position:absolute;border-radius:50%;width:78%;height:137%;background:#78b86066;bottom:-90%;right:-4%;box-shadow:9.5em -1.2em #ffffff54,-18em .66em #d7e593;z-index:-1}
+.gbanner:after{content:"✦";position:absolute;color:#fffcdd;right:25%;top:20%;text-shadow:2em 2.6em #fff9bb,6em .6em #fffdee,-1.48em 2em #fffef2;z-index:-1}
+.gbanner h2{font-weight:900;letter-spacing:.04em;font-size:1.65em;margin:.15em 0}
+.gbanner>img{height:7.6em;width:7.6em;margin:-.68em -.4em -.47em .36em;filter:drop-shadow(0 .25em .15em #67462045);transform:rotate(5deg)}
+.gbanner small{letter-spacing:.12em;font-size:.86em}
+.gcompact{font-size:.93em}
+.gbanner.voyage{color:#315572;background:linear-gradient(120deg,#e2f9fc,#c4edf2,#93ccef);border-color:#7cb8c7}
+.voyage:before{background:#309ab84f;box-shadow:10em -1em #fffae8a1,-17em .87em #89c3e3}
+.gxpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.78em}
+.shopShortcut{padding:.55em .77em .59em .64em;gap:.66em;text-align:left;display:flex;align-items:center;background:linear-gradient(#fffefa,#fff2d6);color:#573b27;border:.1em solid #e1af71;box-shadow:.02em .14em 0 #d59b5f55;border-radius:1.08em;min-width:0}
+.shopShortcut>img{width:3.23em;height:3.18em;filter:drop-shadow(0 2px 0 #fbf4e5)}
+.shopShortcut>svg{margin-left:auto;color:#b88550;flex:none}
+.shopShortcut strong,.shopShortcut small,.gmetrics small,.gmetrics b{display:block}
+.shopShortcut small{font-size:.85em;line-height:1.38;margin-top:.32em;color:#816443;overflow-wrap:anywhere}
+.shopShortcut strong{font-size:1.04em}
+.gmetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.46em}
+.gmetrics>div,.gmetrics>button{padding:.55em .27em;text-align:center;background:#fff9e7;border:1.5px solid #eac790;border-radius:.91em;min-width:0}
+.gmetrics b{display:flex;justify-content:center;gap:.15em;margin-top:.19em;overflow-wrap:anywhere;max-width:100%;font-variant-numeric:tabular-nums}
+.gmetrics>button>img{width:2.65em;height:2.65em;margin-right:.66em}
+.revenue{color:#34764b}.loss{color:#bd4430}
+.taskbox,.skillTicket{display:grid;gap:.45em;line-height:1.46}.taskbox .bar,.skillTicket .bar{height:.34em}
+.taskbox span,.skillTicket p{font-size:.9em;color:#826345}
+.skillTicket .row img{width:2.76em;height:2.76em}
+.skillTicket strong{color:#e79512}
+.gline.entry{border-top:1px dashed #debe89;margin-top:.55em;padding-top:.5em}
+.gline.entry span{flex:1}
+.gline.entry b{min-width:4em;text-align:right}
+.gitems{display:flex;gap:.42em;flex-wrap:wrap}
+.gitems button{font-size:.88em;color:#3a712c;background:#ecf3cb;border-radius:2em;gap:.22em;padding:.32em .65em;line-height:1.15}
+.gitems button img{width:1.72em;height:1.72em}
+.gitems button.lack{background:#fce5d5;color:#a74929}
+.manifest{display:grid;gap:.54em;grid-template-columns:repeat(4,minmax(0,1fr))}.manifest button{background:#fdf0d2;border:.13em solid #efcc90;border-radius:1em;padding:.5em .16em;flex-wrap:wrap;justify-content:space-evenly;font-size:.92em;min-height:4.5em;gap:.24em}
+.manifest button.on{background:#fff0a9;border-color:#de831e;box-shadow:inset 0 0 0 .15em #fff9e2}
+.manifest span{display:flex;flex-direction:column;align-items:center}
+.manifest img{width:2.2em;height:2.2em}
+.recipe{gap:.62em}
+.recipe .gline>button{gap:.38em}
+.recipe .gline>button img{width:2.38em;height:2.38em}
+.recipe small{font-size:.84em}
+.vseeds small{color:#8d5f39}.vseeds .duration{font-size:.95em;color:#507236}
+.vseeds .tilecard>img{height:3.35em;width:3.35em}
+.vseeds .act{padding:.45em .44em;font-size:.94em}
+#modal:has(.gxpair),#modal:has(.exchange),#modal:has(.vseeds){width:min(790px,96vw)}
+#modal:has(.exchange){width:min(865px,96vw)}
+#modal:has(.gcol) .pane{scrollbar-gutter:stable}
+#modal .gcol button:hover{scale:1.015}
+#hud .micro{z-index:5}
+@media(max-height:565px) and (min-aspect-ratio:1/1){.economy{left:.87em;font-size:.91em;top:49%}}
+@media(max-aspect-ratio:1/1){
+.economy{left:1.21em;top:auto;bottom:17.5%;flex-direction:row;transform:none;gap:.72em}
+.economy .sticker{font-size:1.05em}
+}
+@media(max-width:570px){
+ #modal:has(.gcol) .pane{scrollbar-gutter:auto}
+ .gmetrics>button{flex-direction:column}.gmetrics>button>img{margin:0}
+ .shopShortcut{gap:.4em;padding:.64em .48em;display:grid;text-align:center;justify-items:center}.shopShortcut svg{display:none}
+ .gcompact{font-size:.83em}.gbanner{padding:.68em .86em}.gbanner>img{width:6em;height:6em}.gbanner h2{font-size:1.36em}
+ .gmetrics small{font-size:.83em;letter-spacing:-.04em}
+ .recipe .gline>button img{width:2em;height:2em}
+ .recipe .gline>button{font-size:.95em}
+ .gcol .gitems button{font-size:.84em}
+ .gcol .manifest{gap:.27em}.manifest button{font-size:.8em}
+ .vseeds .tilecard,.recipe{padding:.64em .33em}.vseeds .act{font-size:.89em}
+ .gcol .gxpair,.gcol .grid{gap:.56em}
+ .gcol .taskbox .gline>span{font-size:.78em}
+}
+@media(max-width:360px){.gcol .grid.vseeds{grid-template-columns:repeat(2,minmax(0,1fr))}.gmetrics{font-size:.9em}.gcol .gxpair:has(.recipe){grid-template-columns:1fr}.gbanner>img{width:5.4em;height:5.4em}}
+.stands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.55em}.stands button{display:flex;flex-direction:column;gap:.32em;border:2px solid #e7c793;border-radius:1em;background:#fffbed;padding:.67em .32em}.stands button.picked{background:#ffedad;border-color:#e89029;box-shadow:inset 0 0 0 2px #fff9d5}
+.stands small{font-size:.85em;color:#8b5429}
+.stands img{width:2.65em;height:2.65em}.serving img{width:4.2em;height:4.2em}
+.shelf{max-height:28vh;overflow:auto}
+.gtrade .revenue{color:#be482a}.gtrade .loss{color:#17724c}
+@media(max-width:450px){.stands button{font-size:.9em}.exchange .ex-nav{flex-wrap:wrap}.gcol .serving img{width:3.45em;height:3.45em}}
+#modal:has(.shelf) .gcol>.act.full{position:sticky;bottom:0;box-shadow:0 4px 8px #7b421136,0 2px 0 #ad5923}#modal:has(.shelf) .gcol>.act.full:disabled{opacity:1;background:#ead4a8;color:#866442;text-shadow:none}
+
+

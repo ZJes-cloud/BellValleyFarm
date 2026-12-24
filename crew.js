@@ -1,0 +1,100 @@
+import {pals} from './catalog.js'
+
+const jobs={
+ farm:['田园',1.8,'浇水后每块每小时'],mill:['工坊',9,'每炉每小时'],sail:['远航',11,'航行每小时'],
+ market:['集市',4,'每笔成交'],orders:['邮局',5,'每次交单'],fish:['钓场',2,'每次上鱼'],stand:['摆摊',2,'每笔售出'],town:['共建',6,'每次施工']
+}
+const effects={
+ yield:['丰收加成',3,18,'farm'],speed:['生长提速',2,14,'farm'],fuel:['燃料节省',3,16,'mill'],craft:['工坊提速',4,22,'mill'],
+ sail:['航运溢价',3,14,'sail'],trade:['售出加价',2,9,'market'],order:['订单加价',3,16,'orders'],fish:['珍鱼权重',6,40,'fish'],stand:['摊位加价',4,20,'stand'],town:['共建返金',3,15,'town']
+}
+const paths=[
+ ['红伞育苗','yield','speed','order'],['候鸟邮差','order','sail','trade'],['礼仪茶会','stand','town','craft'],['天平裁定','trade','order','town'],
+ ['海图测绘','sail','fish','speed'],['风镜领航','speed','sail','yield'],['枕边花园','yield','craft','fuel'],['许愿灯塔','town','order','yield'],
+ ['口袋渔场','fish','stand','yield'],['百花时计','speed','fuel','stand'],['雪橇快递','order','speed','sail'],['麋鹿寻踪','fish','trade','sail'],
+ ['松饼烘焙','fuel','craft','stand'],['冰湖巧匠','town','fish','fuel'],['苹果商会','trade','stand','order'],['糖屋魔法','craft','yield','trade']
+]
+const theme=p=>paths[p.model]||[p.name+'专长',...paths[p.model%16].slice(1)]
+function tree(p){
+ const [,a,b,c]=theme(p),list=Object.keys(effects).filter(k=>![a,b,c].includes(k))
+ const extra=i=>list[(p.model+i)%list.length]
+ return [a,b,c,extra(0),a,extra(2),b,extra(4),a,c].map((key,i)=>{
+  let row=i>>1, [name,v,,job]=effects[key]
+  return {key,name,job,value:Math.max(1,Math.round(v*([.9,1,1.14,1.32,1.6][row]+((p.model+i)%3)*.12))),row,lv:1+row*2,points:[1,1,2,2,3][row]}
+ })
+}
+const hour=3600000
+function setup(s){
+ s.heroes??={};s.teams??={}
+ const names=pals.filter(p=>s.owned[p.id]).map(p=>p.id)
+ for(const key in jobs)s.teams[key]??=Array.from(new Set([s.active,...names])).slice(0,2)
+ for(const k of names)hero(s,k)
+}
+function hero(s,k){
+ return s.heroes[k]??={xp:0,extra:0,nodes:[],energy:100,at:Date.now(),shifts:[]}
+}
+function settle(h,now=Date.now()){
+ if(now<=h.at)return
+ let start=h.at
+ for(const w of h.shifts){
+  const amount=(Math.min(w.end,now)-h.at)/hour*w.rate
+  h.energy-=amount;h.xp+=amount*1.8
+  start=Math.max(start,w.end)
+ }
+ h.energy=Math.min(100,Math.max(0,h.energy)+Math.max(0,now-start)/hour*100/6)
+ h.shifts=h.shifts.filter(w=>w.end>now)
+ h.at=now
+}
+function available(h){
+ settle(h)
+ return Math.max(0,h.energy-h.shifts.reduce((r,w)=>r+w.rate*(w.end-h.at)/hour,0))
+}
+const levelXP=l=>10*(l-1)*(l+2)
+function stats(s,p){
+ const h=hero(s,p.id);settle(h)
+ let lv=1;while(lv<12&&h.xp+1e-7>=levelXP(lv+1))lv++
+ let nodes=tree(p),pts=lv+h.extra-h.nodes.reduce((r,i)=>r+nodes[i].points,0)
+ return {lv,pts,h,nodes}
+}
+function learn(s,p,i){
+ if(!s.owned[p.id])return false
+ const {lv,h,nodes,pts}=stats(s,p),node=nodes[i]
+ if(!node||lv<node.lv||pts<node.points||h.nodes.includes(i)||node.row&&!h.nodes.some(n=>(n>>1)===node.row-1))return false
+ h.nodes.push(i);return true
+}
+function team(s,job,ms=0){
+ const debit=jobs[job][1]*(ms?ms/hour:1)
+ return (s.teams[job]||[]).filter(id=>s.owned[id]&&available(hero(s,id))+1e-7>=debit)
+}
+function perk(s,key,ms=0,ids=null){
+ const [,,limit,job]=effects[key]
+ let n=0
+ for(const id of ids||team(s,job,ms)){
+  const p=pals.find(p=>p.id===id),{lv,nodes,h}=stats(s,p)
+  const v=nodes.filter((node,i)=>node.key===key&&h.nodes.includes(i)).reduce((t,x)=>t+x.value,0)
+  n+=(v+(theme(p)[1]===key?effects[key][1]:0)+(['speed','fuel'].includes(key)?0:1))*(1+.02*(lv-1)+Math.min(4,Math.floor((s.bond[id]||0)/6))*.025)
+ }
+ return Math.min(limit,Math.round(n))
+}
+function work(s,job,ms=0,ids=team(s,job,ms)){
+ const rate=jobs[job][1]
+ for(const k of ids){
+  const h=hero(s,k);settle(h)
+  if(ms){
+   const end=h.at+ms,w=h.shifts.find(w=>w.end===end&&w.job===job)
+   if(w)w.rate+=rate
+   else h.shifts.push({end,rate,job})
+  }else {h.energy=Math.max(0,h.energy-rate);h.xp+=rate*1.8}
+ }
+ return ids
+}
+function validCrew(s){
+ let good=k=>typeof k==='string'&&!!s.owned[k]&&pals.some(p=>p.id===k)
+ const bounded=(n,b)=>Number.isFinite(n)&&n>=0&&n<=b
+ return !!s.heroes&&!!s.teams&&Object.keys(jobs).every(key=>{
+  const t=s.teams[key];return Array.isArray(t)&&t.length<=2&&t.length===new Set(t).size&&t.every(good)
+ })&&Object.entries(s.heroes).every(([k,h])=>good(k)&&bounded(h.xp,1e14)&&Number.isSafeInteger(h.extra)&&h.extra>=0&&Array.isArray(h.nodes)&&new Set(h.nodes).size===h.nodes.length&&h.nodes.every(n=>Number.isInteger(n)&&n>=0&&n<10)&&bounded(h.energy,100)&&bounded(h.at,1e14)&&Array.isArray(h.shifts)&&h.shifts.every(w=>Object.hasOwn(jobs,w.job)&&bounded(w.end,1e14)&&w.end>=h.at&&bounded(w.rate,1e5)))
+}
+
+export {jobs,effects,tree,theme,setup,hero,settle,available,stats,learn,levelXP,team,perk,work,validCrew}
+

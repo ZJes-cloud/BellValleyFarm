@@ -1,0 +1,66 @@
+# 孢绒绒 · 风铃谷农场 3.0 ｜ 丰收季
+
+[下载 Windows 安装包](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValleySetup.exe)　·　[下载离线网页版](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValley.html)　·　[经营指南与模拟结果](handbook.md)　·　[伙伴系列](research.md)
+
+![风铃谷实机画面](docs/farm.png)
+
+一款固定俯视角的 3D 种田经营试玩游戏。从 500 金币和 6 块农田开始，浇水后作物在 15–60 分钟内成熟。每页最多 18 块田，逐块开垦或升级。通过合作社回款，也可以做库存交易、钓鱼、烹饪、摆摊、远航和小镇共建。16 位孢绒绒各有五层技能树，八个岗位可分别指派两位伙伴。
+
+![伙伴技能树](docs/skills.png)
+
+本项目为非官方试玩作品。孢绒绒及系列形象归原权利方所有。仓库公开不代表授予第三方品牌和素材的商业使用许可。Three.js 许可见 [THREE-LICENSE.txt](THREE-LICENSE.txt)。
+
+## Windows 安装和更新
+
+运行安装包为当前用户安装。桌面与开始菜单均生成快捷方式，登录时自动启动可选。需要 Microsoft Edge。稳定版通过 GitHub Releases 分发。启动时、运行期间每四小时或点击检查更新时会获取签名清单。版本较新时自动下载，通过校验再切换快捷方式，下一次进入游戏生效。游戏进度保存在本机，建议定期导出。发布者未使用 Windows Authenticode 证书。
+
+## 本地构建与验证
+
+使用 Node.js 24 和锁文件。Windows 构建需要 .NET Framework 4.x 及系统 C# 编译器，浏览器测试使用默认路径的 Edge。
+
+```powershell
+npm ci
+node build.cjs
+node simulate.cjs
+node play.cjs
+node responsive.cjs
+node win/build.cjs
+```
+
+- 构建产物为 game.html 和 win/BellValleySetup.exe。模拟使用可复现随机种子和虚拟时钟。play.cjs 在独立浏览器中执行实机回归，responsive.cjs 检查 9 种窗口尺寸。
+- catalog.js 管理物品和角色，logic.js 控制经济和存档，crew.js 控制技能树、岗位和精力。Windows 版沿用 %LOCALAPPDATA%\\BellValley\\PiroTrial，存档键为 bellvalley.farm.harvest.3，兼容 1.0 与 2.0 版。
+- 发布者在原 Windows 用户下同步调整 win/Launcher.cs 的两个版本属性，使用三段数字加末尾 .0，并同步页面版本。构建后运行 win/sign.ps1，再运行 win/test.ps1。测试脚本在隔离路径验证安装、更新、开机启动链接和卸载。给对应的 v主.次.修订 标签创建 GitHub 稳定发布，上传 BellValleySetup.exe 和 update.txt，以及可选的 BellValley.html。最后运行 win/test.ps1 remote 核验远端。
+- 更新使用 RSA-SHA256 验签。签名私钥保留在首次发布的 Windows 用户密钥容器 ZJesCloud.BellValley.Release.V1 中，不在仓库中。发布者应妥善备份并保管该密钥。另建分支发行时需自行配置独立的仓库地址、注册名与公钥。不要提交个人密钥、凭据、用户数据或测试存档。
+
+## 第三个系列与后续单款
+
+1. 在 packs/summer 中查看 pack.example.json。先保留示例文件名，便于在模型准备好之前正常构建。
+2. 导出 summer01.glb 和 summer01.webp 到同一文件夹。模型用二进制 GLB，Y 轴向上，正脸朝向 +Z，贴图内嵌，无外链、Draco 压缩或外部骨骼依赖。优先用低面数的静态网格。游戏按包围盒水平居中，底面接地，默认归一化高 2.44 场景单位，可选 height 微调。头像用 320 × 320 透明 WebP，主体居中，给帽沿留出空白。可选 sheet.webp 用作该系列的全款图。
+3. 将示例改成 pack.json，再运行 node build.cjs。每个新系列在自己的文件夹放一份清单，至少包含一个常规伙伴。只为旧系列增加单款时省略 series 对象，把字符记录的 set 设为 breeze 或 mail。文件夹按名称排序，扩充自定义系列时让它的定义先载入。
+4. 用新构建打开图鉴，检查头像、前后左右造型和落地位置，再试开盒、送礼和存档迁移。需要更新游戏时替换的是新生成的 HTML。请先备份旧存档，追加条目时保留旧角色和系列的 ID 与模型编号。游戏读取时按稳定的 ID 关联收藏和每个系列的保底。
+
+| 字段 | 用法 |
+| --- | --- |
+| series.id / characters[].id | 以小写字母开头，共 2 到 48 位，可含小写字母、数字、下划线和连字符。全局独立命名，避开已有角色、系列和图片键。清单的文字字段使用普通纯文本。 |
+| series.tone / price / physical | blue 或 rose。price 是正整数心星单价。可选的 physical 仅标记实物隐藏款比例的分母。 |
+| model / set / rare | 新模型编号用 100 以上含 100 的唯一整数。set 指向系列 ID，rare 用布尔值标记是否为隐藏款。头像及模型文件名均为角色 ID 加扩展名。 |
+| skill | 沿用字符清单校验的兼容字段。新增角色会按模型编号获得默认五层树，可在 crew.js 的 paths 中为模型号配置专属主题和三个主技能。 |
+| fav | 对应 catalog.js 的物品编号。0 至 11 是作物，12 至 19 和 26 至 31 是成品，20 至 25 是鱼。 |
+| name / say / story | 图鉴名称、问候语与独立故事。 |
+
+## 编辑 3D 与美术资源
+
+- 旧版交付的「孢绒绒风铃谷.blend」在 Blender 5.3 中制作并重新打开验证。查阅文件内「阅读指南 · 孢绒绒风铃谷」，可在资产浏览器的当前文件中查找 16 款伙伴、12 种作物和 8 件装饰。场景包含正交相机与风车动画。工程可独立编辑，游戏运行时读取的是 Three.js 几何与扩展包。
+- piro.js、dream.js、gifts.js 定义两套基础角色的 3D 造型。模型依据用户提供的正面图改编，侧面和背面为推断，圣诞系列去掉了挂扣。art/breeze.png 和 art/mail.png 是用户提供的展示图，保留 WebP 版本供游戏查看。角色缩略图由 node portraits.cjs 渲染，node poster.cjs 生成 16 款图鉴海报。更改基础款外形后，先重新渲染缩略图再构建。
+- land.js、buildings.js、world.js 和 models.js 负责场景、建筑、农作物和装饰。农场使用固定俯视的正交相机。arch.blend 和 arch.json 对应花门模型与运行时几何，arch.py 可在独立 Blender 后台进程中重新生成它们。
+- art/prompts.json 保留通过内置 image_gen 制作的 5 组辅助插画的提示词。草地与池塘转为宽 1460 和 1000 像素的 WebP，三组透明图标由 Sharp 按连通区域切分至最长边 196 像素，按中心锚点显示。audio.js 实时合成声音。
+- catalog.js 管理物品、系列和任务，logic.js 负责产出、订单、季节和存档校验，fishing.js 负责钓鱼，views.js 与 app.js 负责界面和交互。pack-build.cjs 与 packs.js 负责扩展包的构建及载入。Three.js 许可见 THREE-LICENSE.txt。
+
+如需从基础游戏几何重新生成 Blender 工程，可在一份独立源码副本中执行下列命令。脚本会写入同名工程文件，独立编辑过的文件请另存。导出脚本针对基础 16 款，自定义 GLB 可以在 Blender 中另行导入。修改 Blender 文件不会自动改写游戏。
+
+```powershell
+npm install --no-save --prefix ./soundcheck @napi-rs/canvas@1.2.1
+node export.cjs
+& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' --background --factory-startup --python farm.py
+```
+

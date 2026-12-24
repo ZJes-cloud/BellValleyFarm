@@ -1,0 +1,16 @@
+node_modules/
+game.html
+win/*.exe
+win/*.ico
+win/*.png
+win/qa-install/
+win/update.txt
+soundcheck/
+*.tmp
+*.log
+*.pfx
+*.key
+.env*
+/*.png
+/*.jpg
+/qa*.json

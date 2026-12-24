@@ -1,0 +1,22 @@
+{
+  "series": {
+    "id": "summer",
+    "name": "夏日来信",
+    "line": "把蝉鸣和海风一起装进信封。",
+    "tone": "blue",
+    "price": 2
+  },
+  "characters": [
+    {
+      "id": "summer01",
+      "model": 100,
+      "set": "summer",
+      "name": "青柠汽水",
+      "skill": "grow",
+      "fav": 1,
+      "rare": false,
+      "say": "听，杯子里有海浪的声音。",
+      "story": "沙滩邮筒里躺着一张沾满汽泡的明信片。背面只写了四个字，夏天见呀。"
+    }
+  ]
+}

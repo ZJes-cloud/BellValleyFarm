@@ -1,0 +1,29 @@
+/* Reserve one row for the economy and four utilities above the farm tray. */
+#modal .gbanner::before{clip-path:inset(0 0 0 0);width:70%;right:0}
+#modal .gbanner::after{right:29%}
+#modal .gbanner>img{margin-right:0}
+#modal .gbanner{contain:paint}
+#modal .gcol,#modal .gcol .paper,#modal .gxpair>*{min-width:0}
+#modal .gline{overflow-wrap:anywhere}
+@media(max-aspect-ratio:1/1){
+  #hud,#targets{--s:clamp(.52px,min(.176vw,.101vh),1.14px)}
+  #hud .economy{left:2.9vw;bottom:9.32em;gap:.62em;transform:none;font-size:1em}
+  #hud .economy .sticker{font-size:1em}
+  #hud .utility{left:auto;right:calc(3vw + 7em);bottom:10em;gap:.47em}
+  #hud .utility.right{right:3vw}
+  #hud .quest{top:7.35em;font-size:.99em}
+  #hud .rail{top:10.95em;right:1em;gap:.5em;transform:translateY(-50%);font-size:.91em}
+  #hud .profile{font-size:.94em}
+  #hud .weather{top:3.25em;font-size:.9em}
+  #hud .micro{top:14.2em!important;bottom:auto!important;left:50%;transform:translateX(-50%);max-width:95vw;font-size:1em}
+  #targets .pin[data-a="fish"]{left:max(40px,7.6vw)!important}
+  #hud .utility.right:only-child{bottom:1.5em}
+}
+@media(max-aspect-ratio:1/1) and (min-aspect-ratio:4/5){
+  #hud .micro{top:12.4em!important;font-size:.9em}
+  #targets .pin[data-a="home"],#targets .pin[data-a="mill"]{margin-top:1.15em}
+}
+@media(max-width:360px){
+  #modal .head .money{font-size:.8em}
+  #modal .head h2{letter-spacing:0}
+}

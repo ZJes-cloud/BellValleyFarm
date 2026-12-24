@@ -1,0 +1,102 @@
+/* Only applies to the lake inside the game's existing modal. */
+.lake-v2 {
+  container-type:inline-size;
+  color:#654027;
+  font-weight:700;
+  line-height:1.4;
+}
+.lake-v2 .lf-tabs,.lake-v2 .lf-list,.lake-v2 #lf-status,.lake-v2 #lf-foot,
+.lake-v2 #lf-status button,.lake-v2 .lf-mat {
+  display:flex;
+  align-items:center;
+  gap:.5em;
+}
+.lake-v2 .lf-tabs {gap:.58em;margin-bottom:10px}
+.lake-v2 .lf-tabs .tab {position:relative;flex:1 1 auto;padding:.45em .65em;white-space:nowrap}
+.lake-v2 .lf-alert {
+  position:absolute;right:-2px;top:-3px;
+  width:.87em;height:.87em;
+  border-radius:50%;background:#ed563f;border:2px solid #fff3d4;
+  box-shadow:0 1px 2px #8e331077;
+}
+.lake-v2 #lf-status,.lake-v2 #lf-foot {
+  font-size:clamp(11px,2.45cqw,14px);
+  color:#80552f;
+  justify-content:space-between;
+  line-height:1.35;
+}
+.lake-v2 #lf-status {margin:0 0 8px;gap:4px}
+.lake-v2 #lf-status button {
+  background:#e5f1c7;color:#446d32;border:1.5px solid #abc46d;
+  padding:3px .62em;border-radius:25px;gap:.32em;white-space:nowrap;
+}
+.lake-v2 #lf-status img {height:1.45em;width:1.45em}
+.lake-v2 #lf-foot {
+  min-height:27px;
+  margin-top:6px;
+  justify-content:center;
+  color:#8a5e3b;
+  font-size:clamp(11px,2.35cqw,13px);
+}
+.lake-v2 #lf-foot .act {font-size:1em}
+.lake-v2 .fgpond .fp-scene {height:clamp(166px,min(43cqw,30vh),266px)}
+.lake-v2 .fgpond .fp-info {padding-block:9px 11px;min-height:65px}
+.lake-v2 .fgpond .fp-album {padding-top:8px}
+.lake-v2 .fgpond .fp-species img {height:clamp(27px,6.8cqw,38px)}
+.lake-v2 .fgpond .fp-grade {letter-spacing:.03em}
+.lake-v2 .fgpond .fp-note {color:#805432}
+.lake-v2 .lf-column {display:grid;gap:10px}
+.lake-v2 .lf-list {flex-wrap:wrap;gap:6px}
+.lake-v2 .lf-list:not(:empty) {margin-top:.58em}
+.lake-v2 .lf-recipe {
+  display:grid;
+  grid-template-columns:clamp(46px,12cqw,72px) minmax(0,1fr);
+  align-items:center;
+  gap:1em;
+}
+.lake-v2 .lf-recipe>img {width:100%;height:auto;max-height:72px}
+.lake-v2 .lf-on {background:#f7fadb;border-color:#a7c066;box-shadow:0 2px #bfc770}
+.lake-v2 .lf-recipe strong {font-size:1.16em}
+.lake-v2 .lf-recipe strong small {color:#4e8739}
+.lake-v2 .lf-recipe p,.lake-v2 .lf-help p,.lake-v2 .lf-summary p,.lake-v2 .lf-entry p {
+  margin-top:.27em;
+  font-weight:600;
+  font-size:.91em;
+  color:#875f3e;
+  line-height:1.55;
+}
+.lake-v2 .lf-summary .bar {margin:.75em 0 .42em}
+.lake-v2 .lf-summary small {color:#508039;line-height:1.54}
+.lake-v2 .lf-title {margin:1em 0 .78em}
+.lake-v2 .lf-help {margin-top:13px}
+.lake-v2 .lf-help summary {cursor:pointer;color:#744723}
+.lake-v2 .lf-help p {margin:.6em 0 0}
+.lake-v2 .lf-mat {
+  padding:3px 7px;gap:4px;font-size:.86em;white-space:nowrap;
+  background:#ffe9cd;border-radius:18px;color:#ae552a;
+}
+.lake-v2 .lf-mat.ok {background:#e3f0cd;color:#467532}
+.lake-v2 .lf-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.lake-v2 .lf-entry {display:flex;flex-direction:column;align-items:center;text-align:center;padding:10px 5px;gap:3px}
+.lake-v2 .lf-entry>img {height:4.18em;width:90%;object-fit:contain}
+.lake-v2 .lf-entry span,.lake-v2 .lf-entry small,.lake-v2 .lf-entry p {font-size:.84em;line-height:1.38}
+.lake-v2 .lf-entry span {color:#387a76}
+.lake-v2 .lf-entry p {margin:0 0 .24em}
+.lake-v2 .lf-entry .lf-list {justify-content:center;margin-top:.38em;gap:4px}
+.lake-v2 .lf-faded>img {filter:saturate(.2);opacity:.56}
+@container (max-width:466px) {
+  .lake-v2 .lf-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lake-v2 .lf-recipe {gap:9px;align-items:flex-start}
+  .lake-v2 .lf-tabs {gap:6px}
+  .lake-v2 .lf-tabs .tab {padding:.52em .45em}
+  .lake-v2 .lf-mat {font-size:11px;padding:3px 6px}
+  .lake-v2 #lf-status span:nth-child(2) {display:none}
+  .lake-v2 .fgpond .fp-scene {height:clamp(177px,53cqw,230px)}
+  .lake-v2 .lf-entry .act.tiny {font-size:11px;padding:.44em .65em}
+}
+@media(max-height:550px){
+  .lake-v2 .fgpond .fp-scene {height:148px}
+  .lake-v2 .fgpond .fp-info {padding-block:6px 8px;min-height:50px}
+  .lake-v2 .fgpond .fp-action {padding:6px 10px}
+  .lake-v2 .fgpond .fp-gauge {bottom:8%}
+}
