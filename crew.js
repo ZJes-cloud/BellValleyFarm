@@ -36,26 +36,61 @@ function setup(s){
  const names=pals.filter(p=>s.owned[p.id]).map(p=>p.id)
  const keys=Object.keys(jobs)
  const prior=s.teams
- const fresh=!keys.some(key=>Array.isArray(prior[key]))
- // v3.0.0 assigned both initial pals to every post. Preserve collections, not clones.
+ // The old builds did not record whether a lone farm slot was manually assigned.
+ const oldSingleFarm=!s.manualCrew&&names.length===1&&prior.farm?.includes(s.active)
+ s.manualCrew=true
  s.teams=Object.fromEntries(keys.map(k=>[k,[]]))
- if(fresh&&names.includes(s.active))s.teams.farm.push(s.active)
  for(const id of names){
   const h=hero(s,id);settle(h)
   const posts=keys.filter(key=>prior[key]?.includes(id))
+  const legacyDefault=posts.length===keys.length
+  if(legacyDefault||oldSingleFarm&&posts.length===1){
+   // Keep the existing crop, skill snapshot and earned XP, but release automatic farm duty.
+   h.shifts=h.shifts.filter(w=>w.job!=='farm')
+  }
   const existing=h.shifts.reduce((a,w)=>!a||w.end>a.end?w:a,null)
   if(existing)h.shifts=h.shifts.filter(w=>w.job===existing.job)
-  const legacyDefault=posts.length===keys.length
-  const chosen=existing?.job||(legacyDefault?(id===s.active?'farm':null):posts[0])
+  const chosen=existing?.job||(legacyDefault||oldSingleFarm&&posts.length===1?null:posts[0])
   if(chosen&&s.teams[chosen].length<2)s.teams[chosen].push(id)
  }
+}
+// Allocate the actual capped bonus between the helpers at dispatch time.
+function support(s,ids,until,key,base=0,points=0){
+ const split=(skill,total)=>{
+  if(!total)return ids.map(()=>0)
+  const weights=ids.map(id=>perk(s,skill,0,[id]))
+  const sum=weights.reduce((a,b)=>a+b,0)
+  const first=sum?Math.round(total*weights[0]/sum):total
+  return [first,total-first]
+ }
+ const time=split(key,base),bonus=split(key==='speed'?'yield':key,points)
+ return ids.map((id,i)=>({id,until,time:time[i],bonus:bonus[i]}))
+}
+function leave(s,job,id,h){
+ const tasks=job==='farm'?s.fields:job==='mill'?s.work:job==='sail'?[s.ship]:[]
+ for(const task of tasks){
+  if(!task||task.end<=h.at)continue
+  const list=Array.isArray(task.helpers)?task.helpers:[]
+  const entry=list.find(w=>w.id===id)
+  if(entry){
+   const left=Math.min(1,Math.max(0,(entry.until-h.at)/Math.max(1,entry.until-task.start)))
+   task.end+=Math.round(entry.time*left)
+   if(job==='farm')task.help=Math.max(0,task.help-Math.round(entry.bonus*left))
+   if(job==='sail')task.reward-=Math.round(entry.bonus*left)
+   task.helpers=list.filter(w=>w!==entry)
+  }
+  if(job==='sail'&&task.captain===pals.find(p=>p.id===id)?.model)
+   task.captain=pals.find(p=>p.id===task.helpers?.[0]?.id)?.model??999999
+ }
+ h.shifts=[]
+ s.teams[job]=s.teams[job].filter(k=>k!==id)
 }
 function assign(s,job,id){
  if(!Object.hasOwn(jobs,job)||!s.owned[id]||!pals.some(p=>p.id===id))return false
  const old=jobOf(s,id),h=hero(s,id);settle(h)
- if(h.shifts.length||old!==job&&s.teams[job].length>=2)return false
- if(old)s.teams[old]=s.teams[old].filter(k=>k!==id)
- if(old!==job)s.teams[job].push(id)
+ if(old===job){leave(s,job,id,h);return true}
+ if(old||h.shifts.length||s.teams[job].length>=2)return false
+ s.teams[job].push(id)
  return true
 }
 function hero(s,k){
@@ -132,5 +167,5 @@ function validCrew(s){
  })&&Object.entries(s.heroes).every(([k,h])=>good(k)&&bounded(h.xp,1e14)&&Number.isSafeInteger(h.extra)&&h.extra>=0&&Array.isArray(h.nodes)&&new Set(h.nodes).size===h.nodes.length&&h.nodes.every(n=>Number.isInteger(n)&&n>=0&&n<10)&&bounded(h.energy,100)&&bounded(h.at,1e14)&&Array.isArray(h.shifts)&&h.shifts.every(w=>Object.hasOwn(jobs,w.job)&&bounded(w.end,1e14)&&w.end>=h.at&&bounded(w.rate,1e5)))
 }
 
-export {jobs,effects,tree,theme,setup,startWith,jobOf,finish,assign,hero,settle,available,stats,learn,levelXP,team,perk,work,validCrew}
+export {jobs,effects,tree,theme,setup,startWith,jobOf,finish,assign,hero,settle,available,stats,learn,levelXP,team,perk,work,support,validCrew}
 

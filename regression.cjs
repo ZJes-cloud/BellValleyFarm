@@ -23,36 +23,64 @@ function unique(s){
 for(const {id} of m.pals){
  const s=reload(start(id))
  assert.deepEqual(s.owned,{[id]:1});assert.deepEqual(Object.keys(s.heroes),[id])
- assert.deepEqual(s.teams.farm,[id]);assert.deepEqual(Object.values(s.teams).flat(),[id])
+ assert.deepEqual(Object.values(s.teams).flat(),[]);assert.equal(m.perk(s,'yield'),0)
  assert(!m.startWith(s,'tree'));assert(!m.assign(s,'market','unknown'))
  for(const key of Object.keys(m.jobs)){
-  if(key!=='farm')assert(m.assign(s,key,id))
-  assert.deepEqual(m.team(s,key),[id]);unique(reload(s))
+  assert(m.assign(s,key,id))
+  for(const other of Object.keys(m.jobs)){
+   const html=m.panel(s,'crew',other,{})
+   assert.equal(html.includes('assign:'+other+':'+id),key===other)
+   if(key!==other)assert(!m.assign(s,other,id))
+  }
+  assert.deepEqual(m.team(s,key),[id]);unique(reload(s));assert(m.assign(s,key,id))
  }
- assert(m.assign(s,'town',id))
  assert.deepEqual(Object.values(reload(s).teams).flat(),[])
 }
 let s=start()
 s.owned.tree=1;s.owned.sky=1;m.setup(s)
-assert(m.assign(s,'farm','tree'));assert(m.assign(s,'market','sky'))
+assert(m.assign(s,'farm','mugi'));assert(m.assign(s,'farm','tree'));assert(m.assign(s,'market','sky'))
 assert(!m.assign(s,'farm','sky'));assert.equal(m.jobOf(s,'sky'),'market')
-assert(m.assign(s,'market','tree'));assert.deepEqual(s.teams.farm,['mugi'])
+assert(!m.assign(s,'market','tree'));assert(m.assign(s,'farm','tree'));assert(m.assign(s,'market','tree'));assert.deepEqual(s.teams.farm,['mugi'])
 assert.equal(m.perk(s,'order'),0);assert.deepEqual(m.work(s,'fish'),[])
 assert.deepEqual(m.work(s,'fish',0,['tree']),[])
 assert.equal(m.perk(s,'fish',0,['tree']),0)
 unique(s)
+const old=start('honey');m.assign(old,'farm','honey');assert(m.water(old,3))
+assert.equal(reload(old).teams.farm[0],'honey');delete old.manualCrew
+const migrated=reload(old);assert.deepEqual(Object.values(migrated.teams).flat(),[])
+assert.equal(migrated.heroes.honey.shifts.length,0);assert.equal(migrated.fields[3].end,old.fields[3].end)
+const solo=start('honey');assert(m.water(solo,3));wait(solo,12)
+assert.equal(solo.heroes.honey.energy,100);assert.equal(solo.heroes.honey.xp,0);assert.equal(solo.fields[3].help,0)
+for(const [job,id] of [['farm','sky'],['mill','ginger'],['sail','voyage']]){
+ let a=start(id);assert(m.assign(a,job,id));a.lv=10
+ for(const item of m.items)m.stock(a,item.id,20)
+ if(job==='farm')assert(m.water(a,3))
+ if(job==='mill')assert(m.cook(a,12))
+ if(job==='sail')assert(m.fleetAction(a,'fleet:send:15',0,{}))
+ const task=job==='farm'?a.fields[3]:job==='mill'?a.work[0]:a.ship
+ const eta=task.end,baserate=m.jobs[job][1],oldBonus=task.reward||task.help||0
+ wait(a,1);assert(m.assign(a,job,id));const h=a.heroes[id]
+ assert.equal(h.shifts.length,0);assert(Math.abs(h.energy-(100-baserate/60))<1e-6);assert.equal(m.available(h),h.energy)
+ if(job==='sail'){assert(task.reward<=oldBonus);assert.equal(task.captain,999999)}
+ else assert(task.end>=eta)
+ assert(m.assign(a,'market',id));a=reload(a);unique(a)
+ wait(a,120);assert.equal(a.heroes[id].energy,100)
+ if(job==='farm')assert(m.harvest(a,3))
+ if(job==='mill')assert(m.take(a,0))
+ if(job==='sail')assert(m.fleetAction(a,'fleet:collect',0,{}))
+}
 const bad=start();bad.owned.tree=1;m.setup(bad)
 for(const j in bad.teams)bad.teams[j]=['mugi','tree']
-s=reload(bad);unique(s);assert.deepEqual(Object.values(s.teams).flat(),['mugi']);assert(s.owned.tree)
+s=reload(bad);unique(s);assert.deepEqual(Object.values(s.teams).flat(),[]);assert(s.owned.tree)
 bad.heroes.mugi.shifts=[{job:'farm',end:t+900000,rate:1.8},{job:'sail',end:t+3600000,rate:11}]
 s=reload(bad);unique(s);assert.deepEqual(s.teams.sail,['mugi'])
-assert(!m.assign(s,'market','mugi'));wait(s,60);assert(m.assign(s,'market','mugi'));assert.equal(s.heroes.mugi.energy,89)
-s=start();s.day=2;s.up[0]=3;s.heroes.mugi.energy=.4
+assert(!m.assign(s,'market','mugi'));wait(s,60);assert(m.assign(s,'sail','mugi'));assert(m.assign(s,'market','mugi'));assert.equal(s.heroes.mugi.energy,89)
+s=start();assert(m.assign(s,'farm','mugi'));s.day=2;s.up[0]=3;s.heroes.mugi.energy=.4
 assert(m.sow(s,2,0));assert(m.water(s,2));assert.equal(s.fields[2].help,0)
 assert.equal(s.heroes.mugi.shifts.length,0)
-s=start();s.coin=0;s.fields.fill(null)
+s=start();assert(m.assign(s,'farm','mugi'));s.coin=0;s.fields.fill(null)
 assert.equal(m.plantingPlan(s,0).total,0);assert(m.sow(s,0,0));assert(!m.sow(s,1,0))
-assert(m.water(s,0));assert(!m.assign(s,'orders','mugi'));assert(!m.assign(s,'farm','mugi'))
+assert(m.water(s,0));assert(!m.assign(s,'orders','mugi'));assert(m.assign(s,'farm','mugi'))
 wait(s,15);assert(m.harvest(s,0,true));assert(!m.harvest(s,0,true));assert(s.coin>0)
 assert(m.assign(s,'orders','mugi'));assert.equal(m.perk(s,'yield'),0)
 s.bond.mugi=24;m.stock(s,0,1);assert.deepEqual(m.give(s,'mugi',0),{plus:0,xp:18});assert(!m.give(s,'mugi',0));assert.equal(s.counts.gift,1)
@@ -67,7 +95,7 @@ for(const rec of m.recipes){
   assert(m.take(s,0));assert(!m.take(s,0));assert.equal(s.bag[rec.id],qty+n);s=reload(s);unique(s)
  }
 }
-assert(m.assign(s,'town','mugi'))
+assert(m.assign(s,'mill','mugi'));assert(m.assign(s,'town','mugi'))
 for(let i=0;i<3;i++)for(let n=0;n<5;n++){
  const cmd='village:build_'+i+'_'+n+'_0'
  assert(m.townAction(s,cmd,{}).ok);const prev=JSON.stringify(s)
@@ -75,7 +103,7 @@ for(let i=0;i<3;i++)for(let n=0;n<5;n++){
 }
 assert.equal(m.stat(s,'townSum'),15);s=reload(s)
 for(let n=0;n<3;n++){
- if(n===0)assert(m.assign(s,'sail','mugi'))
+ if(n===0){assert(m.assign(s,'town','mugi'));assert(m.assign(s,'sail','mugi'))}
  const p=m.plan(s,n,{});assert(m.fleetAction(s,'fleet:send:'+p.bad,n,{}))
  assert(!m.fleetAction(s,'fleet:collect',n,{}));wait(s,240)
  assert(m.fleetAction(s,'fleet:collect',n,{}));assert(!m.fleetAction(s,'fleet:collect',n,{}));s=reload(s)

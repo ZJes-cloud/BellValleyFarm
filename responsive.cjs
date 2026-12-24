@@ -28,7 +28,7 @@ const data=await p.evaluate(()=>{
   return {hit,over,coords}
  }
  const main=hud(),out={};
- a('#hud [data-a="crew:farm"]');a('#modal [data-a="tree:mugi"]');if(q('#modal .pane,#modal .paper').some(e=>e.scrollWidth>e.clientWidth+3))out.tree=true;a('#modal [data-a=close]');
+ a('#hud [data-a="crew:farm"]');a('#modal [data-a="pickstaff:farm"]');a('#modal [data-a="tree:mugi"]');if(q('#modal .pane,#modal .paper').some(e=>e.scrollWidth>e.clientWidth+3))out.tree=true;a('#modal [data-a=close]');
  for(let name of ['estate','crew:farm','guild','sail','seed','mill','town','market','build','orders','box','pals']){
   click(name);const bad=q('#modal .pane,#modal .head,#modal .tilecard,#modal .gbanner,#modal .paper,#modal .gxpair,#modal .gline,#modal .gmetrics').filter(e=>e.scrollWidth>e.clientWidth+3).map(e=>[e.className,e.scrollWidth-e.clientWidth]);
   if(bad.length)out[name]=bad.slice(0,4);a('#modal [data-a=close]')

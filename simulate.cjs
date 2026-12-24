@@ -15,6 +15,7 @@ function fresh(){
 }
 function check(){
  let s=fresh()
+ assert(m.assign(s,'farm','mugi'))
  assert(!m.improve(s,6));assert(m.improve(s,1))
  assert(m.sow(s,2,1));tick(s,7*24*60);s=reload(s)
  assert.equal(m.stage(s.fields[2]),0);assert(!m.harvest(s,2))
@@ -41,6 +42,7 @@ function check(){
  }
  assert.equal(s.heroes.mugi.energy,0);assert.equal(m.perk(s,'trade'),0)
  tick(s,180);assert.equal(s.heroes.tree.energy,50);tick(s,180);assert.equal(s.heroes.tree.energy,100)
+ assert(m.assign(s,'market','mugi'));assert(m.assign(s,'market','tree'))
  assert(m.assign(s,'sail','mugi'));assert(m.assign(s,'sail','tree'))
  s.lv=10;m.stock(s,20,16);m.stock(s,23,4);m.stock(s,28,1);s.coin=1500
  assert(m.fleetAction(s,'fleet:send:15','2',{}))

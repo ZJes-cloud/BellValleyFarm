@@ -1,4 +1,4 @@
-import {work,team,perk,theme,effects} from './crew.js'
+import {work,team,perk,theme,effects,support} from './crew.js'
 import {forecast} from './logic.js'
 import {items,recipes,crops,pals} from './catalog.js'
 import {pet,exp,bondLv,count,consume,price,enough,stat,rank,fee,quota,cost,time,stage,calendar,materialCost,faceValue,multiply,DAY} from './logic.js'
@@ -100,15 +100,17 @@ function plan(s,i,info){
  const req=multiply(Object.fromEntries(options[route]),batch)
  const value=faceValue(req)
  const freight=Math.ceil(toll*batch*(1-.05*rank(s,'angler')))
- const per=1.14+i*.08+.03*rank(s,'skipper')+perk(s,'sail',seconds*1000)/100
+ const standard=1.14+i*.08+.03*rank(s,'skipper')
+ const per=standard+perk(s,'sail',seconds*1000)/100
  const income=Math.round(value*per+toll*batch*.52)
  const bad=calendar(s).sky==='rain'?25:15
  const premium=Math.ceil(income*.085)
  const insured=!!info.cover
  const charge=freight+(insured?premium:0)
  const sum=integer(charge+materialCost(s,req))
- const quotes=[Math.floor(income*(insured?.94:.58)),income,Math.round(income*1.34)]
- return {i,name,lv,seconds,req,stamps,options,route,freight,premium,charge,insured,sum,quotes,bad,batch}
+ const outcomes=v=>[Math.floor(v*(insured?.94:.58)),v,Math.round(v*1.34)]
+ const quotes=outcomes(income),baseQuotes=outcomes(Math.round(value*standard+toll*batch*.52))
+ return {i,name,lv,seconds,req,stamps,options,route,freight,premium,charge,insured,sum,quotes,baseQuotes,bad,batch}
 }
 function sail(s,key,info){
  const v=s.ship,tier=s.counts.cabin||0,upgrade=[850,2850][tier],needed=[5,20][tier]
@@ -157,8 +159,10 @@ function fleetAction(s,cmd,key,info){
  if(j!==p.bad||s.coin<p.charge||s.lv<p.lv||!consume(s,p.req))return false
  s.coin-=p.charge
  const n=Math.random()*100,bonus=n<p.bad?0:n<80?1:2,start=Date.now()
- const mates=work(s,'sail',p.seconds*1000,null,start)
- s.ship={route:i,start,end:start+p.seconds*1000,reward:p.quotes[bonus],cost:p.sum,stars:p.stamps*p.batch,bonus,captain:pals.find(p=>p.id===mates[0])?.model??999999}
+ const mates=team(s,'sail',p.seconds*1000),end=start+p.seconds*1000
+ const helpers=support(s,mates,end,'sail',0,p.quotes[bonus]-p.baseQuotes[bonus])
+ work(s,'sail',p.seconds*1000,mates,start)
+ s.ship={route:i,start,end,helpers,reward:p.quotes[bonus],cost:p.sum,stars:p.stamps*p.batch,bonus,captain:pals.find(p=>p.id===mates[0])?.model??999999}
  return '扬帆出发 · '+p.name
 }
 

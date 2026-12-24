@@ -42,5 +42,7 @@
  #modal .member .between{flex-wrap:wrap}
  #modal .tilecard>button>img.large{width:4.5em;height:4.5em}
 }
-
-
+.postlist .act{gap:.48em}.postlist .act span{font-size:.89em;opacity:.85}
+.vacant{display:grid;gap:.45em;text-align:center;padding:1.6em .5em;color:#85572f;border:2px dashed #d4ad73;background:#fff6de}
+.vacant small{color:#956940}
+@media(max-width:435px){.postlist .act{gap:.18em;font-size:.86em}}

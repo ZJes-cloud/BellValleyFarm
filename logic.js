@@ -1,4 +1,4 @@
-import {levelXP,setup,settle,perk,team,work,hero,validCrew} from './crew.js'
+import {levelXP,setup,settle,perk,team,work,hero,validCrew,support} from './crew.js'
 import {items,crops,recipes,pals,skills,series,missions} from './catalog.js'
 import {freshMarket,checkMarket} from './exchange.js'
 import {freshLake,checkLake} from './fishery.js'
@@ -12,7 +12,7 @@ const init=()=>({
  version:3,name:'孢绒绒农场',coin:500,star:0,welcomed:false,thread:0,lv:1,xp:0,day:1,elapsed:0,saved:Date.now(),
  active:'mugi',owned:{mugi:1},bond:{},pool:{},bag:{},record:{},counts:{},orders:[],quest:0,up:[0,0,0,0],decor:[],slots:[],work:[],
  fields:[1,2,null,3,0,null].map((id,i)=>id==null?null:{id,paid:crops[id].cost,rotate:false,start:i===3?0:Date.now()-3600000,end:i===3?0:Date.now()-1,wet:i!==3,help:0}),
- page:0,tiers:Array(6).fill(1),carry:{},change:0,dust:0,heroes:{},teams:{},coop:false,
+ page:0,tiers:Array(6).fill(1),carry:{},change:0,dust:0,heroes:{},teams:{},manualCrew:false,coop:false,
  anchor:Date.now(),purse:500,ledger:{income:0,outlay:0,rows:[]},delivered:0,town:[0,0,0],soil:Array(6).fill(null),ship:null,market:freshMarket(),lake:freshLake(),basis:{},
  guests:{},options:{music:true,sfx:true,quality:true,volume:.5},holiday:{},roll:0,goal:0
 })
@@ -197,6 +197,7 @@ function water(s,i,now=Date.now()){
  const a=s.fields[i];if(!a||a.wet)return false
  const ms=time(s,a.id)*1000,ids=team(s,'farm',duration(s,a.id))
  a.wet=true;a.start=now;a.end=now+ms;a.help=perk(s,'yield',ms,ids)
+ if(ids.length)a.helpers=support(s,ids,a.end,'speed',duration(s,a.id)-ms,a.help)
  work(s,'farm',ms,ids,now);count(s,'water');return true
 }
 export function plantingPlan(s,id){
@@ -260,9 +261,11 @@ export function cook(s,i,n=1){
  if(!enough(s,req)||s.coin<totalFee)return false
  const basis=(materialCost(s,req)+totalFee)/n
  const start=Date.now(),ms=time(s,i,n)*1000
- work(s,'mill',ms,team(s,'mill',duration(s,i,n)),start)
+ const base=duration(s,i,n),ids=team(s,'mill',base)
+ const helpers=support(s,ids,start+ms,'craft',base-ms)
+ work(s,'mill',ms,ids,start)
  consume(s,req);s.coin-=totalFee;count(s,'fuel',totalFee)
- s.work.push({id:i,start,end:start+ms,n,basis})
+ s.work.push({id:i,start,end:start+ms,n,basis,helpers})
  return true
 }
 export function take(s,i){

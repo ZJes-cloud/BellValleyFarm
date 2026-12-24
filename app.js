@@ -296,11 +296,15 @@ function handle(cmd){
  if(!jobs[k])return
  if(page!=='crew'&&page!=='tree')info.back=[page,arg]
  if(page==='tree'&&!info.back)info.back=['pal',arg]
- info.job=k;show('crew',k);return
+ info.picking=false;info.job=k;show('crew',k);return
+ case 'pickstaff':
+ if(page==='crew'&&k===arg){info.picking=!info.picking;show('crew',k)}
+ return
  case 'goback':{
  const prev=info.back||[];info.back=null;if(prev[0])show(...prev);else dismiss();return}
  case 'assign':{
  if(page!=='crew'||k!==arg||!assign(s,k,j))return
+ info.picking=false
  break}
  case 'tree':if(p&&s.owned[k]){if(page!=='crew')info.back=['pal',k];show('tree',k)}return
  case 'learn':if(!p||!learn(s,p,Number(j)))return
