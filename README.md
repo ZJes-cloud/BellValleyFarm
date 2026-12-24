@@ -1,4 +1,4 @@
-# 孢绒绒 · 风铃谷农场 3.2.0 ｜ 风铃钓场
+# 孢绒绒 · 风铃谷农场 3.2.1 ｜ 风铃钓场
 
 [下载 Windows 安装包](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValleySetup.exe)　·　[下载离线网页版](https://github.com/ZJes-cloud/BellValleyFarm/releases/latest/download/BellValley.html)　·　[经营指南与模拟结果](handbook.md)　·　[伙伴系列](research.md)
 
@@ -12,7 +12,7 @@
 
 ![水车急滩实机，含钓手与两名钓场员工](docs/river.png)
 
-从荷香浅湾开始，观察竿尖、浮漂和水纹。选对力度、竿向和收线速度，青色区域会变宽。游标进入时点击「提竿」或按空格。可在「指南」关闭手法提示。水车急滩难度稍高，珍鱼更常见。
+垂钓时只显示水面的动静。没有鱼讯倒计时和推荐手法。自行调整力度、竿向和收线速度，点击「提竿」或按空格。每次抛竿都会根据鱼的稀有度决定这一竿的难度。越珍稀的鱼游标越快，收线区越窄。连续成功 5 次会进入神钓状态。连钓按成功提竿次数计算，一竿双鱼记一次。
 
 伙伴的每项技能可升到 3 级。已学的技能保留初始效果，后两次升级各需 1 点。查看技能卡可看到当前等级、下一等级的加成和未满足的条件。
 
@@ -44,6 +44,7 @@ node build.cjs
 node regression.cjs
 node care-test.cjs
 node angling-test.cjs
+node catch-sim.cjs
 node rig-test.cjs
 node simulate.cjs
 node hundred.cjs

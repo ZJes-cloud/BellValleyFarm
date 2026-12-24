@@ -35,6 +35,44 @@ const KEY='bellvalley.farm.harvest.3'
  const elapse=async ms=>{await p.evaluate(n=>{window.simTime+=n;sessionStorage.testNow=simTime},ms);await p.waitForTimeout(200)}
  const run=async k=>{await p.locator('[data-fish="'+k+'"]').click()}
  const enter=()=>p.locator('.pin[data-a="fish"]').click()
+
+ // A controlled draw lets the browser test hit and miss at the very same position.
+ const center=async roll=>p.evaluate(roll=>new Promise((resolve,reject)=>{
+  let ticks=0
+  const step=()=>{
+   if(++ticks>135)return reject(new Error('No center crossing'))
+   const n=document.querySelector('#dock-meter b'),z=document.querySelector('#dock-meter i')
+   if(Math.abs(parseFloat(n.style.left)-parseFloat(z.style.left)-parseFloat(z.style.width)/2)<parseFloat(z.style.width)*.1){
+    const original=Math.random
+    try{
+     let first=true
+     Math.random=()=>{if(first){first=false;return roll}return .7}
+     document.querySelector('[data-fish=reel]').click()
+    }finally{Math.random=original}
+    return resolve()
+   }
+   window.simTime+=23;sessionStorage.testNow=simTime
+   requestAnimationFrame(step)
+  }
+  step()
+ }),roll)
+ const signals=async()=>{
+  await p.waitForSelector('#dock-meter:visible')
+  assert.equal(await p.locator('.recommend,[data-a="lake:tips"],#dock-meter.hook').count(),0)
+  assert.equal(await p.locator('.dock-clock').isVisible(),false)
+  const text=await p.locator('.rod-foot div').innerText()
+  assert.doesNotMatch(text,/秒|还剩|%|选择|进青区|正确|推荐/)
+  const controls=await p.locator('.rod-method').innerText()
+  assert.doesNotMatch(controls,/竿尖|竿身|浮漂|水纹|鱼尾/)
+  const area=p.locator('#dock-meter i')
+  const before=await area.getAttribute('style')
+  const values=[text.includes('竿尖')?0:text.includes('竿身')?1:2,text.includes('斜')?1:0,text.includes('鱼尾')?1:0]
+  await p.evaluate(picks=>picks.forEach((v,i)=>document.querySelector(`[data-axis="${i}"][data-choice="${v}"]`).click()),values)
+  await p.waitForTimeout(70)
+  assert.equal(await area.getAttribute('style'),before)
+  assert.equal(await p.locator('.rod-method [aria-pressed=true]').count(),3)
+  assert.equal(await p.locator('.recommend').count(),0)
+ }
  await reload()
  await click('pals');await click('pal:mugi');await click('tree:mugi')
  for(let rank=1;rank<=3;rank++){
@@ -63,24 +101,12 @@ const KEY='bellvalley.farm.harvest.3'
   await fit()
   await run('cast')
   await elapse(7600)
-  await p.waitForSelector('#dock-meter:visible')
-  await p.evaluate(()=>document.querySelectorAll('.rod-method button.recommend').forEach(b=>b.click()))
+  await signals()
   await fit()
   await shot(width)
   if(width!==1366)await run('stop')
  }
- await p.evaluate(()=>new Promise(resolve=>{
-   const step=()=>{
-    const n=document.querySelector('#dock-meter b'),z=document.querySelector('#dock-meter i')
-    if(Math.abs(parseFloat(n.style.left)-parseFloat(z.style.left)-parseFloat(z.style.width)/2)<parseFloat(z.style.width)*.1){
-     document.querySelector('[data-fish=reel]').click()
-     return resolve()
-    }
-    window.simTime+=23;sessionStorage.testNow=simTime
-    requestAnimationFrame(step)
-   }
-   step()
- }))
+ await center(.59)
  await shot('won')
  s=await state()
  assert.equal(s.counts.perfect,1)
@@ -121,6 +147,38 @@ const KEY='bellvalley.farm.harvest.3'
  s=await state()
  assert(!s.lake.angler);assert.deepEqual(s.teams.fish,[])
  assert.equal(s.heroes.sky.shifts.length,0)
+
+ await p.setViewportSize({width:1366,height:768})
+ await click('fish:pick');await click('lake:pick:mugi')
+ await elapse(3600000)
+ for(let k=1;k<=6;k++){
+  // Natural bait and a low draw force an ordinary fish and the +3 adjustment.
+  await p.evaluate(()=>{
+   const original=Math.random
+   try{Math.random=()=>0;document.querySelector('[data-fish=cast]').click()}finally{Math.random=original}
+  })
+  await elapse(450)
+  assert.doesNotMatch(await p.locator('.rod-foot').innerText(),/秒|[0-9]:[0-9]|进青区/)
+  await elapse(7150)
+  await signals()
+  if(k===6){
+   assert(await p.locator('#dock-divine').isVisible())
+   await shot('divine')
+  }
+  await center(.81)
+  const result=await state()
+  assert.equal(result.lake.streak,k===6?0:k)
+  assert.equal(await p.locator('#dock-divine').isVisible(),k===5)
+  if(k===5){
+   await p.getByText('连续上鱼 5 次，进入神钓状态！').waitFor()
+   await shot('divine-entry')
+   await reload();await enter()
+   assert(await p.locator('#dock-divine').isVisible())
+  }
+ }
+ assert.match(await p.locator('#dock-console').innerText(),/鱼脱钩了/)
+ await click('fish:guide')
+ assert.doesNotMatch(await p.locator('.lake-v2').innerText(),/手法提示|推荐|用轻挑|用直提|金色中心|游标进/)
  assert.deepEqual(errors,[])
  console.log('PASS embedded fishing, staff, timing, reload, skills, visibility and narrow displays')
  }finally{await b.close()}

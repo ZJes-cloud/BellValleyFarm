@@ -114,28 +114,26 @@
 #dock-score{position:absolute;top:49%;right:5%;border:2px solid #f4bf5b;border-radius:19px;background:#fff9e2f2;padding:10px 19px 10px 8px;transform:translateY(-43%);box-shadow:0 4px 12px #0c546a4a;display:flex;gap:.4em;align-items:center}
 #dock-score[hidden],#dock-meter[hidden]{display:none}
 #dock-score img{width:4.9em;height:4.5em;object-fit:contain}
-#dock-score b{font-size:1.18em}
+#dock-score b{font-size:1.15em}
 #dock-score small:first-child{color:#358159}
 #dock-meter{position:absolute;bottom:6%;left:10%;right:10%;padding:6px 9px;border-radius:20px;background:#3d341bdc;border:2px solid #ffdf88;box-shadow:0 3px 7px #154a4677}
 #dock-meter>div{position:relative;border-radius:18px;height:17px;background:repeating-linear-gradient(90deg,#b47553 0%,#b47553 4.5%,#e39261 4.5%,#e39261 5%)}
 #dock-meter i,#dock-meter b{display:block;position:absolute}
-#dock-meter i{height:100%;border-inline:2px solid #e2fffc;background:#38cfb2}
-#dock-meter i.golden{background:linear-gradient(to right,#38cfb2 34%,#ffdf5e 34% 66%,#38cfb2 66%)}
+#dock-meter i{height:100%;background:linear-gradient(to right,#58ce60 var(--gold-edge),#ffdf5e var(--gold-edge) calc(100% - var(--gold-edge)),#58ce60 calc(100% - var(--gold-edge)));box-shadow:inset 2px 0 #d8ffce,inset -2px 0 #d8ffce}
 #dock-meter b{height:calc(100% + 20px);width:6px;top:-10px;transform:translateX(-50%);background:#fff;border-radius:4px;box-shadow:0 0 0 2px #714328,0 2px 6px #0006}
 #dock-meter b:before{content:'';position:absolute;left:-6px;top:-6px;border-top:12px solid #fff;border-inline:9px solid transparent}
-#dock-meter.hook{border-color:#fffdea}
+.dock-clock[hidden],#dock-divine[hidden]{display:none}
+#dock-divine{position:absolute;right:9px;top:9px;pointer-events:none;background:linear-gradient(#774126,#512d1b);color:#ffe79c;font-size:clamp(11px,2.35cqw,14px);padding:.47em .8em;border-radius:2em;border:2px solid #ffce68;box-shadow:inset 0 1px #ffe8a163,0 2px 8px #61361d5c}
+@media(prefers-reduced-motion:no-preference){#dock-divine{animation:divine-in .5s ease-out}}
+@keyframes divine-in{0%{transform:scale(.8);opacity:0}65%{transform:scale(1.09)}100%{transform:none;opacity:1}}
 .rod-method{grid-template-columns:1.28fr 1fr 1fr}
 .rod-method>div{background:#fff7de;border:1px solid #e9c687;border-radius:15px;padding:5px 7px 8px}
 .rod-method strong{display:block;font-size:clamp(11px,2.15cqw,14px);text-align:center;margin-bottom:5px}
-.rod-method span{font-weight:700;color:#957351}
-.rod-method .signal span{color:#08796f}
 .rod-method>div>div{display:flex;gap:4px}
 .rod-method button{flex:1;min-height:32px;background:#f3e3bb;border-radius:11px;color:#7e5731;border:1.5px solid #e5c391;font-size:clamp(11px,2.23cqw,15px)}
-.rod-method button.recommend{background:#d9f5e2;color:#28715a;border-color:#3fac88}
 .rod-method button[aria-pressed=true]{background:#90583d;color:#fff3d6;border-color:#754329;box-shadow:inset 0 -2px #64331c}
-.rod-method button.recommend[aria-pressed=true]{background:#228a77;border-color:#1b7764;box-shadow:inset 0 -2px #145644;color:#fff}
 .rod-foot{margin-top:8px;min-height:42px}
-.rod-foot div{color:#287766;text-align:center;font-variant-numeric:tabular-nums;font-size:clamp(11px,2.5cqw,16px)}
+.rod-foot div{color:#644825;text-align:center;text-wrap:balance;line-height:1.45;font-size:clamp(11px,2.5cqw,16px)}
 @media(max-width:580px),(max-height:540px){
  #modal.fishModal .head{padding:7px 11px 3px}
  #modal.fishModal .pane{padding:6px 9px 13px}
@@ -149,6 +147,7 @@
  .dock-strip button{padding:.4em .42em;gap:1px}
  .dock-ready{padding:8px}
  .dock-spots,.dock-clock{top:5px;padding:2px}
+ #dock-divine{right:4px;top:5px;padding:.42em .58em}
  .dock-clock{right:4px;padding:.52em .6em}
  .dock-spots{left:4px;gap:0}
  .dock-spots button{padding:.36em .62em}
@@ -157,7 +156,6 @@
  .dock-ready small{font-size:11px}
  .rod-method,.rod-method>div>div{gap:3px}
  .rod-method>div{padding:4px 2px 5px;border-radius:11px}
- .rod-method span{display:block}
  .rod-method button{min-height:35px;border-radius:9px}
  #dock-score{right:3%;top:53%;font-size:11px;padding:6px 9px;display:block;text-align:center;border-radius:14px}
  #dock-score img{height:3.5em}
@@ -185,8 +183,6 @@
 .dock-partner>div{min-width:0}
 .dock-partner .lf-list{align-items:center}
 @container(max-width:340px){
- .rod-method strong{display:flex;flex-direction:column;align-items:center;gap:2px}
- .rod-method span{font-size:10px}
 }
 @media(max-height:455px) and (min-width:640px){
  #modal.fishModal .pane{padding-bottom:7px}

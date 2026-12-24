@@ -120,6 +120,7 @@ assert.equal(q.correct,8);assert.equal(s.star,3);assert.equal(s.heroes.mugi.ener
 s=start();assert(m.lakeAction(s,'lake:pick:mugi').ok)
 for(let j=0;j<40;j++){
  const {cast}=m.startCast(s,()=>0)
+ cast.aim.forEach((v,k)=>m.style(s,k,v))
  t=cast.bite+Math.round(1000*cast.center/cast.speed)
  assert(m.reel(s,()=>0).ok)
  if(s.lake.visit)assert(m.lakeAction(s,'lake:visit:0').ok)

@@ -22,7 +22,7 @@ const score=(s,c)=>{
  const travel=c.sign===1?c.center:1-c.center
  t=c.bite+Math.round(1000*travel/c.speed)
  assert(m.gauge(c).hit)
- return m.reel(s,()=>.9)
+ return m.reel(s,()=>.19)
 }
 {
  let s=fishing(),h=s.heroes.mugi
@@ -80,7 +80,7 @@ const score=(s,c)=>{
  assert(!action(s,'pick:apple'))
  const base=m.gauge(c,c.bite)
  c.aim.forEach((v,i)=>assert(m.style(s,i,v)))
- assert(m.gauge(c,c.bite).width>base.width)
+ assert.deepEqual(m.gauge(c,c.bite),base)
  assert(!m.style(s,0,3))
  assert(!m.style(s,1,-1))
  assert(!m.style(s,2,2))
@@ -175,6 +175,86 @@ const score=(s,c)=>{
   assert(!action(s,'visit:1'))
  }
 }
+{
+ // Meter position is independent of all inputs. Exhaustively cross zone, matches and chain length.
+ for(const [rarity,spin,adjustment] of [['普通',.01,3],['少见',.7,-2],['珍稀',.985,-6],['传说',.5,-16]]){
+  for(const combo of [0,1,4,5,6,7,8,9,10,11,50]){
+   const penalty=combo<5?0:combo>=10?30:(combo-4)*5
+   for(const count of [0,1,2,3]){
+    for(const zone of ['outside','green','center']){
+     const expected=zone==='outside'?0:Math.max(0,(zone==='green'?30:50)+10*count+adjustment-penalty)
+     for(const draw of new Set([0,Math.max(0,(expected-.001)/100),expected/100,.99999])){
+      const s=fishing()
+      s.owned.sky=1
+      assert(action(s,'staff:sky'))
+      s.lake.streak=s.lake.best=combo
+      if(rarity==='传说'){s.lake.rare=11;s.lake.legend=39}
+      const {rare,legend}=s.lake
+      const {cast:c}=m.startCast(s,()=>spin)
+      assert.equal(m.fish[c.i].rarity,rarity)
+      assert.equal(c.adjustment,adjustment)
+      const travel=c.sign===1?c.center:1-c.center
+      const distance=zone==='outside'?0:zone==='center'?travel:travel+c.base*.29
+      t=c.bite+Math.round(distance*1000/c.speed)
+      const meter=m.gauge(c)
+      assert.equal(meter.hit,zone!=='outside')
+      assert.equal(meter.perfect,zone==='center')
+      for(const [i,v] of c.aim.entries()){
+       assert(m.style(s,i,i<count?v:(v+1)%(i===0?3:2)))
+       assert.deepEqual(m.gauge(c),meter)
+      }
+      assert.equal(m.landingChance(c,meter),expected)
+      const r=m.reel(s,()=>draw)
+      assert.equal(r.ok,draw<expected/100)
+      assert.equal(s.lake.streak,r.ok?combo+1:0)
+      assert.equal(s.lake.best,r.ok?combo+1:combo)
+      if(r.ok){
+       assert.equal(r.enteredDivine,combo===4)
+       assert.equal(r.perfect,zone==='center')
+       assert.equal(s.heroes.sky.energy,98)
+      }else{
+       assert.deepEqual(s.bag,{})
+       assert(!s.lake.shells&&!s.lake.visit&&!s.counts.fish&&!s.counts.perfect)
+       assert.equal(s.heroes.sky.energy,100)
+       assert.equal(s.lake.rare,rare);assert.equal(s.lake.legend,legend)
+       assert.equal(r.msg,'鱼脱钩了')
+      }
+      assert(!m.reel(s,()=>0).ok)
+     }
+    }
+   }
+  }
+ }
+ // Use consecutive real casts, reloading after each. A double catch is only one successful cast.
+ let s=fishing()
+ s.lake.tips=true
+ s=reload(s)
+ assert(!Object.hasOwn(s.lake,'tips'))
+ assert(!action(s,'tips'))
+ assert(action(s,'tool:2'))
+ for(let i=0;i<12;i++){
+  const c=m.startCast(s).cast
+  c.aim.forEach((v,k)=>assert(m.style(s,k,v)))
+  const g=m.gauge(c,c.bite+Math.round(1000*(c.sign===1?c.center:1-c.center)/c.speed))
+  assert.equal(m.landingChance(c,g)-c.adjustment,[80,80,80,80,80,75,70,65,60,55,50,50][i])
+  const r=score(s,c)
+  assert(r.ok);assert.equal(r.enteredDivine,i===4)
+  if(s.lake.visit)assert(action(s,'visit:0'))
+  s=reload(s)
+  assert.equal(s.lake.streak,i+1)
+ }
+ assert.equal(s.counts.fish,15)
+ const c=m.startCast(s).cast
+ c.aim.forEach((v,k)=>m.style(s,k,v))
+ t=c.bite+Math.round(1000*(c.sign===1?c.center:1-c.center)/c.speed)
+ assert(!m.reel(s,()=>.99).ok);assert.equal(s.lake.streak,0)
+ const reset=m.startCast(s).cast
+ reset.aim.forEach((v,k)=>m.style(s,k,v))
+ t=reset.bite+Math.round(1000*(reset.sign===1?reset.center:1-reset.center)/reset.speed)
+ assert.equal(m.landingChance(reset,m.gauge(reset))-reset.adjustment,80)
+ assert(m.reel(s,()=>.59).ok)
+ assert.equal(s.lake.streak,1)
+}
 for(const p of m.pals){
  const s=fresh(p.id),h=m.hero(s,p.id)
  h.xp=m.levelXP(12);h.extra=26
@@ -189,4 +269,4 @@ for(const p of m.pals){
  h.mastery[8]=3;h.extra--
  assert.throws(()=>reload(s))
 }
-console.log('PASS angler exclusivity, 30-minute drain, 6-hour recovery, pause, timeout, food, staff, gear, bait, records, events, migration and 16 full skill trees')
+console.log('PASS 4 rarities × 3 zones × 4 signal scores × 11 streaks, penalty cap, reset, angler exclusivity, 30-minute drain, 6-hour recovery, pause, timeout, food, staff, gear, bait, records, events, migration and 16 full skill trees')

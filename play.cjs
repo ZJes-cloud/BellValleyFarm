@@ -52,12 +52,14 @@ await c('.pin[data-a=fish]');await c('fish:pick');await c('lake:pick:mugi');awai
 await c('#modal [data-fish=cast]')
 await p.waitForSelector('#dock-meter:visible',{timeout:17000})
 await p.evaluate(()=>new Promise(resolve=>{
- for(const b of document.querySelectorAll('.rod-method button.recommend'))b.click()
+ for(const b of document.querySelectorAll('.rod-method button[data-choice="0"]'))b.click()
  function next(){
   const n=document.querySelector('#dock-meter b'),z=document.querySelector('#dock-meter i')
   if(!document.querySelector('[data-fish=reel]'))return resolve()
   if(Math.abs(parseFloat(n.style.left)-parseFloat(z.style.left)-parseFloat(z.style.width)/2)<parseFloat(z.style.width)*.42){
-    document.querySelector('[data-fish=reel]').click();resolve()
+    const original=Math.random
+    try{Math.random=()=>0;document.querySelector('[data-fish=reel]').click()}finally{Math.random=original}
+    resolve()
   }else requestAnimationFrame(next)
  }
  next()

@@ -43,25 +43,35 @@ const clues=[
  ['水纹一圈圈散开','鱼尾拍出一串急浪']
 ]
 const profiles=[[0,0,0],[1,1,0],[1,0,1],[0,1,1],[2,0,0],[2,1,1]]
+// This affects landing only. Encounter weights, pity and bait consumption stay independent.
+const difficulty={
+ '普通':{range:[3,8],speed:1,narrow:0},
+ '少见':{range:[-5,-1],speed:1.06,narrow:.01},
+ '珍稀':{range:[-12,-6],speed:1.12,narrow:.02},
+ '传说':{range:[-20,-13],speed:1.18,narrow:.03}
+}
 const active=new WeakMap()
-const extraLake=()=>({angler:'',spot:0,shells:0,kit:[2,1,1],tool:0,visit:null,tips:true})
+export const DIVINE_STREAK=5
+const extraLake=()=>({angler:'',spot:0,shells:0,kit:[2,1,1],tool:0,visit:null})
 export function freshLake(){
  return {selected:0,wild:FULL,next:0,boxes:[0,0,0,0],basis:[0,0,0,0],pull:0,streak:0,best:0,lengths:[0,0,0,0,0,0],rare:0,legend:0,paid:0,album:false,...extraLake()}
 }
 export function checkLake(a){
- if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>!Object.hasOwn(freshLake(),k)))return false
+ if(!a||typeof a!=='object'||Array.isArray(a)||Object.keys(a).some(k=>k!=='tips'&&!Object.hasOwn(freshLake(),k)))return false
  if(!int(a.selected,4)||!int(a.wild,FULL)||!int(a.next,1e14)||(a.wild===FULL)!==(a.next===0))return false
  if(!vec(a.boxes,4,x=>int(x,LIMIT))||!vec(a.basis,4,x=>Number.isFinite(x)&&x>=0&&x<=1e10)||a.selected>0&&!a.boxes[a.selected-1])return false
  if(!int(a.pull,PULL-1)||!int(a.best)||!int(a.streak,a.best)||!vec(a.lengths,6,x=>int(x,830)))return false
  if(!int(a.rare,11)||!int(a.legend,39)||!int(a.paid,levels.length-1)||typeof a.album!=='boolean')return false
+ if(Object.hasOwn(a,'tips')&&typeof a.tips!=='boolean')return false
  if(Object.keys(extraLake()).every(k=>!Object.hasOwn(a,k)))return true
  const e=a.visit
  return typeof a.angler==='string'&&(!a.angler||pals.some(p=>p.id===a.angler))&&int(a.spot,1)&&int(a.shells)&&
-  vec(a.kit,3,x=>int(x,LIMIT))&&int(a.tool,3)&&(!a.tool||a.kit[a.tool-1]>0)&&typeof a.tips==='boolean'&&
+  vec(a.kit,3,x=>int(x,LIMIT))&&int(a.tool,3)&&(!a.tool||a.kit[a.tool-1]>0)&&
   (e===null||e&&Object.keys(e).length===2&&int(e.type,2)&&int(e.fish,5))
 }
 export function restoreLake(s){
  s.lake={...extraLake(),...s.lake}
+ delete s.lake.tips // 3.2.0 allowed highlighting answers.
  const id=s.lake.angler
  if(id&&(!s.owned[id]||jobOf(s,id)||s.heroes[id]?.shifts.some(w=>w.job!=='angler')))throw Error('钓手与排班冲突，请检查存档')
 }
@@ -128,10 +138,15 @@ export function startCast(s,rand=Math.random,now=Date.now()){
  if(wild)l.pull=0
  if(tool&&!--l.kit[tool-1])l.tool=0
  l.streak=0
- const cast={line,staff,i,aim,bait,tool,cost,combo,wild,pick:[-1,-1,-1],
+ const challenge=difficulty[fish[i].rarity]
+ // Sample once per encounter. Changing the tackle inputs or waiting for another pass cannot reroll it.
+ const [low,high]=challenge.range
+ const adjustment=low+Math.floor(rand()*(high-low+1))
+ const cast={line,staff,i,aim,adjustment,bait,tool,cost,combo,wild,pick:[-1,-1,-1],
   bite:now+wait,signals:[now+wait-4400,now+wait-2850,now+wait-1350],
-  center:.32+rand()*.36,base:.185-.017*i+.01*tier(s)+(tool===3?.06:0)-(l.spot?.024:0),
-  speed:(.53+.066*i)*(tool===1?.7:1)*(l.spot?1.14:1),sign:rand()<.5?1:-1}
+  center:.32+rand()*.36,base:.313-.017*i-challenge.narrow+.01*tier(s)+(tool===3?.06:0)-(l.spot?.024:0),
+  goldFraction:.32*(1+.012*pier(s)),
+  speed:(.53+.066*i)*challenge.speed*(tool===1?.7:1)*(l.spot?1.14:1),sign:rand()<.5?1:-1}
  active.set(s,cast)
  return {ok:true,cast}
 }
@@ -146,15 +161,22 @@ export function gauge(c,now=Date.now()){
  const elapsed=Math.max(0,now-c.bite),remain=c.line.end-now
  const progress=Math.min(1,elapsed/(c.line.end-c.bite))
  const shown=c.signals.filter(t=>now>=t).length
- const matches=c.pick.filter((v,i)=>i<shown&&v===c.aim[i]).length
- const width=(c.base+.064*matches)*(1-progress*.47)
+ // Neither the target nor its gold center reveals whether the inputs are right.
+ const width=c.base*(1-progress*.47)
  const sweep=(elapsed*.001*c.speed)%2
  const x=1-Math.abs(1-sweep)
  const needle=c.sign===1?x:1-x
  const offset=Math.abs(needle-c.center)
  const phase=remain<=0?'expired':now<c.bite?'wait':'bite'
  const hit=phase==='bite'&&offset<=width/2
- return {phase,shown,matches,remain,needle,width,hit,perfect:hit&&offset<=width*.16&&matches===3}
+ return {phase,shown,needle,width,hit,perfect:hit&&offset<=width*c.goldFraction/2}
+}
+// Integer percentage points. The fifth successful cast activates the state for the next roll.
+export function landingChance(c,g){
+ if(!g.hit)return 0
+ const correct=c.pick.filter((v,i)=>v===c.aim[i]).length
+ const penalty=Math.min(30,Math.max(0,c.combo-DIVINE_STREAK+1)*5)
+ return Math.max(0,(g.perfect?50:30)+correct*10+c.adjustment-penalty)
 }
 export function cancelCast(s,now=Date.now()){
  const c=active.get(s)
@@ -167,12 +189,13 @@ export function reel(s,rand=Math.random,now=Date.now()){
  const c=active.get(s)
  if(!c)return no('请先抛竿')
  const g=gauge(c,now)
- if(g.phase==='wait')return no('鱼还在试探，等浮漂沉下再提竿')
+ if(g.phase==='wait')return no('鱼还没咬钩')
  active.delete(s)
  const valid=stopLine(s,c.line,now)
- if(g.phase==='expired')return no('鱼脱钩了，下次早点提竿')
+ if(g.phase==='expired')return no('鱼脱钩了')
  if(!valid||!s.owned[c.line.id])return no('钓手已离开栈桥')
- if(!g.hit)return no('鱼跑了，等游标进青色区域再提竿')
+ const chance=landingChance(c,g)
+ if(!chance||rand()>=chance/100)return no('鱼脱钩了')
  const {i,cost,combo,wild,tool}=c,l=s.lake,id=i+20,perfect=g.perfect,oldTier=tier(s)
  const qty=tool===2||(combo+1)%5===0?2:1
  stock(s,id,qty,cost/qty,'fish')
@@ -192,7 +215,7 @@ export function reel(s,rand=Math.random,now=Date.now()){
  if(perfect)count(s,'perfect')
  const base=[1,1,2,2,3,5][i]
  exp(s,base)
- return {ok:true,i,qty,perfect,size,record,workers,shells,xp:Math.round(base*(1+buff(s,'xp')/100)),promote:tier(s)>oldTier?titles[tier(s)]:''}
+ return {ok:true,i,qty,perfect,size,record,workers,shells,enteredDivine:l.streak===DIVINE_STREAK,xp:Math.round(base*(1+buff(s,'xp')/100)),promote:tier(s)>oldTier?titles[tier(s)]:''}
 }
 function visit(s,choice){
  const l=s.lake,e=l.visit
@@ -240,7 +263,6 @@ export function lakeAction(s,cmd){
   return meal?ok('饱食 +'+Math.floor(meal.amount)):no('已吃饱或餐点用完了')
  }
  if(op==='visit')return visit(s,id)
- if(op==='tips'){l.tips=!l.tips;return ok()}
  if(op==='spot'&&int(id,1)){l.spot=id;return ok()}
  if(op==='tool'&&int(id,3)){
   if(id&&!l.kit[id-1])return no('先用河贝换取渔具')
@@ -294,7 +316,7 @@ function baitPanel(s){
  return '<p class="hint lead">做好的鱼饵会自动装上。每次抛竿消耗 1 份，用完切回天然饵。</p><div class="lf-column">'+sections+'</div>'+rules()
 }
 function rules(){
- return '<details class="paper lf-help"><summary>守钓、珍稀鱼和连钓奖励</summary><p>天然饵每 10 分钟补一份，最多 6 份。用完可空钩守钓，约 36 至 41 秒后银鳞鱼或金尾鲤会咬钩。抛竿就消耗鱼饵和渔具，收线或跑鱼也会中断连钓。</p><p>每成功带饵钓起 12 竿，至少有一竿是珍稀或传说。每 40 竿至少一条星河斗鱼。双鱼只算一竿，守钓和脱钩不推进也不清空进度。每连钓 5 竿可多收一条同种鱼，与并蒂网不叠加。</p></details>'
+ return '<details class="paper lf-help"><summary>守钓、珍稀鱼和连钓奖励</summary><p>天然饵每 10 分钟补一份，最多 6 份。用完可空钩守钓银鳞鱼或金尾鲤。抛竿就消耗鱼饵和渔具，收线或跑鱼也会中断连钓。</p><p>每成功带饵钓起 12 竿，至少有一竿是珍稀或传说。每 40 竿至少一条星河斗鱼。双鱼只算一竿，守钓和脱钩不推进也不清空进度。每连钓 5 竿可多收一条同种鱼，与并蒂网不叠加。</p></details>'
 }
 function journal(s){
  const l=s.lake,t=tier(s),n=score(s),next=levels[t+1],todo=l.paid<t
@@ -304,7 +326,7 @@ function journal(s){
   const lnk=button('market:'+v.id,'集市','tiny mild')
   const use=[26,27,28,0,31,-1][i]
   const go=use<0?'':button(use?'mill:fish':'fish:bait',use?'工坊':'制饵','tiny')
-  return '<article class="paper lf-entry '+(caught?'':'lf-faded')+'">'+pic(v.id)+'<b>'+v.name+'</b><span>'+chances[i]+'</span><p>'+uses[i]+'</p><small>背包 '+quantity+' · 钓获 '+caught+'</small><small>最长 '+(size?(size/10).toFixed(1)+' 厘米':'尚无纪录')+'</small><div class="lf-list">'+lnk+go+'</div></article>'
+  return '<article class="paper lf-entry '+(caught?'':'lf-faded')+'">'+pic(v.id)+'<b>'+v.name+'</b><span>'+(caught?v.rarity+' · ':'')+chances[i]+'</span><p>'+uses[i]+'</p><small>背包 '+quantity+' · 钓获 '+caught+'</small><small>最长 '+(size?(size/10).toFixed(1)+' 厘米':'尚无纪录')+'</small><div class="lf-list">'+lnk+go+'</div></article>'
  }).join('')
  const finish=button('lake:album',l.album?'已集齐':'集齐领 4 心星','tiny gold',l.album||!hasSet(s))
  const reward=todo?button('lake:claim','领 '+loot[l.paid+1]+' 心星','tiny gold'):''
@@ -362,14 +384,12 @@ function visitView(s){
  ][v.type]
  return `<section class="dock-visit paper"><b>岸边奇遇</b><span>${note}</span><div>${button('lake:visit:0',first,'tiny mild')}${button('lake:visit:1',last,'tiny gold',v.type&&!s.bag[v.fish+20])}</div></section>`
 }
-function guide(s){
- return `<article class="paper lf-help"><b>第一竿怎么钓</b>
- <p>选一位空闲伙伴接过钓竿，按「抛竿」。留意竿尖、浮漂和水纹，按鱼讯调整三种手法。每猜对一项，青色区域就会变宽。开着提示时，推荐手法会亮起。</p>
- <p>等鱼咬钩，游标进入青色区域就按「提竿」或空格。三项全对，再命中金色中心就是完美。时间越久，收线区越窄。</p>
- ${strokes.map(([label,...choices],i)=>`<p><b>${label}</b>　${choices.map((v,j)=>clues[i][j]+'用'+v).join('，')}</p>`).join('')}
+function guide(){
+ return `<article class="paper lf-help"><b>栈桥手记</b>
+ <p>选一位空闲伙伴接过钓竿。抛竿后可调整力度、竿向和收线速度，点击「提竿」或按空格收竿。每次上鱼都记入鱼谱。</p>
  <p>荷香浅湾的水流平缓，桃花鳟常来。水车急滩起竿更难，青团鲀、云纹锦鲤与星河斗鱼更活跃。天气和时段也会改变鱼群，详情见鱼谱。</p>
  <p>钓手每 18 秒消耗 1 体力，100 体力可钓 30 分钟。收线、切页、退到后台都会停止本竿。员工有余力时每次上鱼各用 2 体力。饱食不足 20 请先喂养。休息 6 小时体力从零回满。</p>
- <div class="lf-list">${button('lake:tips',s.lake.tips?'关闭手法提示':'开启手法提示','tiny mild')}${button('fish','去钓鱼','tiny gold')}</div></article>`+rules()
+ <div class="lf-list">${button('fish','去钓鱼','tiny gold')}</div></article>`+rules()
 }
 function tabs(s,key){
  const claim=s.lake.paid<tier(s)||(!s.lake.album&&hasSet(s))
@@ -383,6 +403,7 @@ function shore(s){
   <div id="river"></div>
   <div class="dock-spots">${spots.map((n,i)=>`<button data-a="lake:spot:${i}" aria-pressed="${i===l.spot}">${n}</button>`).join('')}</div>
   <div class="dock-clock">可钓 <b id="rod-time">${time}</b></div>
+  <div id="dock-divine" role="status" hidden>✦ 神钓状态 ✦</div>
   <div id="dock-score" hidden></div>
   <div id="dock-meter" hidden><div><i></i><b></b></div></div>
  </div>
@@ -395,7 +416,7 @@ function shore(s){
 }
 function fisheryView(s,key=''){
  const main=['','pick','staff'].includes(key)
- const part=key==='pick'||key==='staff'?selectPal(s,key==='staff'):key==='bait'?baitPanel(s):key==='kit'?tackle(s):key==='log'?journal(s):key==='guide'?guide(s):shore(s)
+ const part=key==='pick'||key==='staff'?selectPal(s,key==='staff'):key==='bait'?baitPanel(s):key==='kit'?tackle(s):key==='log'?journal(s):key==='guide'?guide():shore(s)
  return `<div class="lake-v2"><div class="lf-tabs">${tabs(s,key)}</div>${main&&key?'<div class="dock-stage compact"><div id="river"></div></div>':''}${part}</div>`
 }
 

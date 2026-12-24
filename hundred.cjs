@@ -22,7 +22,7 @@ function run(cfg,trial){
  assert(m.startWith(s,'mugi'))
  assert.deepEqual([s.coin,s.fields.length,s.star],[500,6,0])
  if(cfg.fish)assert(m.lakeAction(s,'lake:pick:mugi').ok)
- let casts=0,escaped=0,rodTime=0
+ let casts=0,escaped=0,inZone=0,divine=0,rodTime=0
  let minCash=s.coin,maxPlots=6,missed=0,planted=0,tasks=0,paused=0,mealcost=0,gifts=0,rare=0,guard=0,roams=0,invest=0,marketIncome=0,losses=0,trades=0
  const events=[]
  const amount=i=>s.bag[i]||0
@@ -30,7 +30,7 @@ function run(cfg,trial){
  const output=()=>({
   land:s.fields.length,upgrades:s.counts.improve||0,coin:s.coin,level:s.lv,roster:Object.keys(s.owned).length,
   best:Math.max(...m.pals.filter(p=>s.owned[p.id]).map(p=>m.stats(s,p).lv)),draws:s.counts.draw||0,
-  harvest:s.counts.harvest||0,craft:s.counts.craft||0,casts,escaped,rodMinutes:+(rodTime/60000).toFixed(2),fish:s.counts.fish||0,meals:s.counts.feed||0,
+  harvest:s.counts.harvest||0,craft:s.counts.craft||0,casts,escaped,inZone,divine,rodMinutes:+(rodTime/60000).toFixed(2),fish:s.counts.fish||0,meals:s.counts.feed||0,
   order:s.counts.order||0,gifts:s.counts.gift||0,returns:s.counts.souvenir||0,
   spent:invest,foodCost:Math.round(mealcost),giftCost:Math.round(gifts),rareSales:rare,trades,losses,
   stoppedPct:tasks?+(100*paused/tasks).toFixed(2):0,missedPct:planted?+(100*missed/planted).toFixed(2):0,
@@ -78,9 +78,11 @@ function run(cfg,trial){
    const ms=Math.max(0,Math.round(1000*target/cast.speed+2*jitter*(Math.random()-.5)))
    now=cast.bite+ms
    rodTime+=now-cast.line.start
-   const expected=m.gauge(cast).hit
+   const gauge=m.gauge(cast)
+   if(gauge.hit)inZone++
    const result=m.reel(s)
-   assert.equal(result.ok,expected)
+   if(result.ok)assert(gauge.hit)
+   if(result.enteredDivine)divine++
    if(!result.ok)escaped++
   }
   for(let j=0;j<3;j++){

@@ -36,7 +36,7 @@ export const recipes=[
  ['蓝莓鱼排',4,1500,241,{22:2,6:2},'extra2',38],['蜂蜜玉米饼',4,900,220,{7:2,13:1},'foods7',26],
  ['蜜桃苏打',6,2100,362,{9:1,12:1},'foods9',52],['星夜礼篮',8,10800,1680,{19:1,24:2,18:1},'icons6',156]
 ].map(([name,level,time,value,needs,img,fee],i)=>({id:i<8?i+12:i+18,name,level,time,value,needs,img,fee}))
-export const fish=['银鳞鱼','金尾鲤','桃花鳟','青团鲀','云纹锦鲤','星河斗鱼'].map((name,i)=>({name,value:[10,14,24,32,56,98][i],id:20+i,img:'extra'+i}))
+export const fish=['银鳞鱼','金尾鲤','桃花鳟','青团鲀','云纹锦鲤','星河斗鱼'].map((name,i)=>({name,rarity:['普通','普通','少见','少见','珍稀','传说'][i],value:[10,14,24,32,56,98][i],id:20+i,img:'extra'+i}))
 // No seed IDs, trade supply or recipe can generate a friendship crop.
 export const rareCrops=[
  {id:32,name:'绒心莓',value:168,img:'heartberry',exclusive:true},
