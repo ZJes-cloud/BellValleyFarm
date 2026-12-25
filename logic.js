@@ -40,7 +40,7 @@ function checkSave(a){
  for(const arr of [a.decor,a.slots])if(!Array.isArray(arr)||arr.length>8||!arr.every(n=>n===null||num(n,0,7)))no()
  if(a.version===3){
  if(!num(a.page,0,Math.ceil(a.fields.length/18)-1)||!Array.isArray(a.tiers)||a.tiers.length!==a.fields.length||!a.tiers.every(t=>num(t,1,5))||!num(a.dust)||typeof a.coop!=='boolean'||!dict(a.carry,n=>Number.isFinite(n)&&n>=0&&n<1)||!(a.change>=0&&a.change<1&&Number.isFinite(a.change))||!validCrew(a))no()
- if(!a.fields.every(v=>!v||((v.waterDay===undefined||v.wet&&num(v.waterDay,1,a.day))&&(v.help===undefined||num(v.help,0,18))&&(v.wet?v.end>=v.start:!v.start&&!v.end))))no()
+ if(!a.fields.every(v=>!v||((v.greenhouse===undefined||v.greenhouse===true&&v.wet)&&(v.waterDay===undefined||v.wet&&num(v.waterDay,1,a.day))&&(v.help===undefined||num(v.help,0,18))&&(v.wet?v.end>=v.start:!v.start&&!v.end))))no()
  }
  if(a.version>=2){
  if(!num(a.anchor,0,1e14)||!num(a.purse)||!num(a.delivered,0,10)||!checkMarket(a.market)||!checkLake(a.lake))no()
@@ -170,7 +170,7 @@ export function claimFestival(s){
 export const materialCost=(s,req)=>Object.entries(req).reduce((v,[id,n])=>v+n*(s.basis[id]||0),0)
 export const faceValue=req=>Object.entries(req).reduce((v,[id,n])=>v+n*items[id].value,0)
 export const multiply=(req,t)=>Object.fromEntries(Object.entries(req).map(([k,n])=>[k,n*t]))
-function reward(needs){
+export function reward(needs){
  const val=faceValue(needs)
  return {coin:Math.ceil(val*1.07+4),xp:Math.min(65,8+Math.ceil(Math.sqrt(val)*.81)),star:Math.min(6,2+Math.floor(val/155))}
 }
@@ -281,7 +281,7 @@ function chance(s,a){
 }
 function forecast(s,a,tier=1){
  const k=scale(s),boost=chance(s,a)/100
- const climate=cropClimate(crops[a.id],a.waterDay??s.day)
+ const climate=a.greenhouse?{local:true,percent:15,factor:1.15}:cropClimate(crops[a.id],a.waterDay??s.day)
  const qty=(1.55+.45*k+.105*(tier-1)+boost)*climate.factor
  const profit=crops[a.id].minutes*.40*k*(1+.125*(tier-1)+.65*boost+.035*rank(s,'farm'))
  return {qty,profit:profit*climate.factor,climate}

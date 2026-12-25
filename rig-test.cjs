@@ -7,7 +7,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),sharp=require('sharp
  global.self=globalThis
  // No browser or GPU required. Verify the JPEG below, then substitute a bitmap of the same size.
  global.createImageBitmap=async blob=>{const meta=await sharp(Buffer.from(await blob.arrayBuffer())).metadata();assert.equal(meta.width,1024);assert.equal(meta.height,1024);return {width:meta.width,height:meta.height,close(){}}}
- for(let id=0;id<16;id++){
+ for(let id=0;id<23;id++){
   const bytes=fs.readFileSync('models/'+id+'.glb')
   const {scene,animations}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
   let mesh
@@ -42,5 +42,5 @@ const assert=require('node:assert/strict'),fs=require('fs'),sharp=require('sharp
    action.stop()
   }
  }
- console.log('PASS 16 packed 1024px colour maps, '+vertices+' weighted vertices and '+clips+' animated clips', {maxMotion,low})
+ console.log('PASS 23 packed 1024px colour maps, '+vertices+' weighted vertices and '+clips+' animated clips', {maxMotion,low})
 })()

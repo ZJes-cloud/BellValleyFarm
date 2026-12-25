@@ -1,0 +1,103 @@
+
+const assert=require('node:assert/strict'),path=require('node:path'),{pathToFileURL}=require('node:url')
+const {chromium}=require('playwright')
+const KEY='bellvalley.farm.harvest.3'
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+ try{
+  const page=await b.newPage({viewport:{width:1366,height:768},offline:true})
+  page.setDefaultTimeout(22000)
+  const errors=[]
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.message.slice(0,240))})
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160))})
+  let frame=page
+  const state=()=>frame.evaluate(key=>JSON.parse(localStorage.getItem(key)),KEY)
+  const el=name=>frame.locator('[data-a="'+name+'"]').first()
+  const click=async a=>{console.log('Click',a);await el(a).click()}
+  const screenshot=async n=>{await page.waitForTimeout(510);await page.screenshot({path:'echo-'+n+'.png'})}
+  const resize=async mode=>{
+   await click('settings')
+   await page.locator('body').waitFor()
+   if(mode==='portrait')await screenshot('layout')
+   const load=page.waitForEvent('load')
+   await click('screen:'+mode)
+   await load
+   frame=mode==='auto'?page:page.frameLocator('iframe')
+   const canvas=frame.locator('#scene')
+   await el('settings').waitFor()
+   if(mode!=='auto')frame=page.frames().find(x=>x.url().includes('valleyFrame'))
+   await page.waitForTimeout(900)
+   const rect=await canvas.boundingBox()
+   console.log(mode,rect)
+   if(mode==='portrait')assert(rect.height>rect.width*1.6)
+   if(mode==='landscape')assert(rect.width>rect.height*1.6)
+   assert.equal((await state()).active,'confession')
+   assert.equal((await state()).coin,500)
+   assert.equal((await state()).heroes.mugi.nodes.length,5)
+   await screenshot(mode)
+  }
+  await page.goto(pathToFileURL(path.resolve(process.argv[2]||'game.html')).href+'#desktop')
+  await page.waitForSelector('.goFarm')
+  await page.locator('.jumpEcho').click()
+  assert.match(await page.locator('.tagName').innerText(),/甜心爱神/)
+  await screenshot('arrival')
+  await page.locator('[data-pick="22"]').click()
+  await page.locator('.goFarm').click()
+  assert.equal((await state()).active,'confession')
+  await click('meet:confession')
+  for(const a of ['Walk','Joy','Idle'])await page.locator('[data-motion="'+a+'"]').click()
+  await screenshot('model')
+  await click('close');await click('box')
+  assert.equal(await page.locator('.tilecard').count(),7)
+  await screenshot('box');await click('close')
+  await page.addInitScript(key=>{
+   if(sessionStorage.fixture||top!==window)return
+   sessionStorage.fixture=1
+   const a=JSON.parse(localStorage.getItem(key))
+   a.heroes.confession.xp=1360;a.heroes.confession.extra=35
+   a.owned.mugi=1
+   a.heroes.mugi={...a.heroes.confession,nodes:[0,2,4,6,8],mastery:{8:3}}
+   a.heroes.confession.nodes=[0,2,4,6,8,9]
+   localStorage.setItem(key,JSON.stringify(a))
+  },KEY)
+  await page.reload()
+  await page.waitForSelector('[data-a="settings"]')
+  await click('pals');await click('pal:confession');await click('tree:confession')
+  await el('learn:confession:8').scrollIntoViewIfNeeded()
+  await screenshot('tree')
+  await click('power:confession:9')
+  assert.match(await page.locator('#modal').innerText(),/请先到工坊上岗/)
+  await click('close');await click('pals');await click('pal:mugi');await click('power:mugi:8')
+  await page.locator('#modal [data-a="crew:farm"]').click();await click('pickstaff:farm');await click('assign:farm:mugi')
+  await page.locator('#modal [data-a="power:mugi:8"]').click()
+  assert.match(await page.locator('#modal').innerText(),/当前没有符合条件的目标/)
+  await click('close')
+  await click('plot:3')
+  await click('pals');await click('pal:mugi');await click('power:mugi:8')
+  await screenshot('power')
+  await click('castskill:mugi:8:1:3')
+  const a=await state()
+  assert(a.fields[3].end<=Date.now())
+  assert.equal(a.heroes.mugi.shifts.length,0)
+  assert.equal(a.counts.daily_skill_mugi_8,1)
+  await click('close')
+  await page.locator('#hud [data-a="crew:farm"]').click()
+  await click('assign:farm:mugi')
+  await click('close')
+  await click('pals');await click('pal:mugi');await click('power:mugi:8')
+  assert.match(await page.locator('#modal').innerText(),/请先到田园上岗/)
+  assert.equal(await page.locator('[data-a^="castskill:"]').count(),0)
+  await click('close')
+  await resize('portrait')
+  await click('box');await screenshot('phone-box');await click('close')
+  await click('pals');await click('pal:confession');await click('tree:confession')
+  await el('learn:confession:8').scrollIntoViewIfNeeded()
+  await screenshot('phone-tree')
+  await click('close')
+  await frame.locator('.pin[data-a="fish"]').click();await frame.locator('#modal.fishModal').waitFor();await screenshot('phone-fish');await page.keyboard.press('Escape')
+  await resize('landscape');await resize('auto')
+  assert.equal((await state()).counts.daily_skill_mugi_8,1)
+  assert.deepEqual(errors,[])
+  console.log('PASS new series, role, cast, accelerated shifts, layout and continuity')
+ }finally{await b.close()}
+})()

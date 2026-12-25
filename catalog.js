@@ -1,7 +1,8 @@
 // Stable keys are used in saves. Append a series or add a new pal without renumbering existing keys.
 export const series=[
  {id:'breeze',name:'风带来的甜梦',tag:'风带来的甜梦',line:'把窗留一条缝，今晚有风来送梦。',tone:'blue',price:2,cover:4,physical:96},
- {id:'mail',name:'等礼物的那天',tag:'等礼物的那天',line:'系上红丝带，把今年第一场雪寄给你。',tone:'rose',price:2,cover:7,physical:72}
+ {id:'mail',name:'等礼物的那天',tag:'等礼物的那天',line:'系上红丝带，把今年第一场雪寄给你。',tone:'rose',price:2,cover:7,physical:72},
+ {id:'echo',name:'爱意回响',tag:'爱意回响',line:'你把心事说给风听，我把回声收进信里。',tone:'rose',price:2,cover:16}
 ]
 export const pals=[
  ['mugi','breeze','安全的地方',0,'seed',0,'小蓝滴和我，在等你回家。','红伞盖下藏着一个小世界。风再大，也吹不走你种下的第一颗种子。'],
@@ -19,7 +20,14 @@ export const pals=[
  ['ginger','mail','姜饼人朋友',12,'craft',16,'烤箱叮了一声，刚刚好。','面粉落在袖口，像一场小雪。我把刚烤好的南瓜派切了一半，留在你窗前。'],
  ['snow','mail','孢孢雪人',13,'water',5,'下雪了，记得裹好围巾呀。','是真的雪人，还是偷偷换了装的孢绒绒？红围巾下面传来一阵笑声。'],
  ['apple','mail','一颗平安果',14,'trade',9,'今天也要平平安安。','想送你的那句祝福，藏在一颗圆滚滚的果子里。把它放在床头，明早就能听见。'],
- ['cottage','mail','心愿糖果屋',15,'craft',17,'窗灯亮起来，就能找到回家的路。','屋顶覆着一层薄荷糖霜。推开门，厨房里所有的愿望都烤成了小蛋糕。',true]
+ ['cottage','mail','心愿糖果屋',15,'craft',17,'窗灯亮起来，就能找到回家的路。','屋顶覆着一层薄荷糖霜。推开门，厨房里所有的愿望都烤成了小蛋糕。',true],
+ ['cupid','echo','甜心爱神',16,'bonus',1,'借你我的星星，去见喜欢的人吧。','把星杖轻轻一挥，累了的伙伴就能再出发。今天先给谁送去一颗糖呢？'],
+ ['rose','echo','玫瑰',17,'grow',4,'花瓣上有一滴晨光。','冬天也留一间暖房吧。等花开了，就把第一朵夹在去年的日记里。'],
+ ['chocolate','echo','巧克力',18,'craft',17,'留一半给你。','在糖纸上画一枚小小的爱心，趁巧克力还没有化，塞进朋友的围裙。'],
+ ['phone','echo','远距离的爱',19,'order',13,'喂，山那边也下雨了吗？','听筒里传来麦浪的声音。山谷外的客人，也想尝尝我们的小麦面包。'],
+ ['crush','echo','心动对象',20,'water',21,'看，鱼漂也在怦怦跳！','把心形浮漂放进水里。每一次小小的涟漪，都是河湾寄来的信号。'],
+ ['together','echo','黏在一起',21,'xp',14,'小小的桌子也坐得下两个人。','一碗热汤，两把勺子。窗外飘着雪花，屋里有一整晚的故事。'],
+ ['confession','echo','告白',22,'star',11,'有句话，想等风停了再说。','气球飘过花田时，整座山谷都安静下来。只有你听见了那一声喜欢。',true]
 ].map(([id,set,name,model,skill,fav,say,story,rare=false])=>({id,set,name,model,skill,fav,say,story,rare,img:'piro'+model}))
 // Field clock starts only on watering. Stable item IDs.
 export const crops=[

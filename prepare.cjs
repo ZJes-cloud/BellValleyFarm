@@ -1,6 +1,7 @@
 // Scale the colour maps for distribution without touching the original model directories.
 const fs=require('fs'),path=require('path'),sharp=require('sharp')
-const root=process.env.BRR_SOURCE||'D:/BRRmodel',out=path.resolve(__dirname,'../contact')
+const echo=process.argv.includes('--echo')
+const root=path.join(process.env.BRR_SOURCE||'D:/BRRmodel',echo?'爱意回响':''),out=path.resolve(__dirname,echo?'../echo':'../contact')
 fs.mkdirSync(out,{recursive:true})
 ;(async()=>{
  const files=fs.readdirSync(root).filter(n=>n.endsWith('.fbx')).sort()

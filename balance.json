@@ -1,18 +1,18 @@
 {
   "rolls": {
     "rolls": 300000,
-    "normalPercent": 4.996807845680229,
-    "hiddenPercent": 0.9783702297348339,
-    "allHidden": 2937,
-    "baseTrials": 299171,
-    "baseHits": 17876,
-    "basePercent": 5.975178075415063,
-    "totalHits": 18078,
-    "overallPercent": 6.026,
-    "maxGap": 84,
-    "forced": 5098,
-    "dup": 18063,
-    "mat": 477610
+    "normalPercent": 4.993214015898591,
+    "hiddenPercent": 0.9751091440300054,
+    "allHidden": 2931,
+    "baseTrials": 299146,
+    "baseHits": 17854,
+    "basePercent": 5.968323159928596,
+    "totalHits": 18064,
+    "overallPercent": 6.021333333333334,
+    "maxGap": 85,
+    "forced": 5073,
+    "dup": 18042,
+    "mat": 478069
   },
   "scenarios": [
     {
@@ -73,7 +73,7 @@
       "roster": 3,
       "route": "coop",
       "qty": 2.128,
-      "hourly": 268.5,
+      "hourly": 268.4,
       "perField": 14.91,
       "roi": 28.68,
       "next": 276,
@@ -86,12 +86,12 @@
       "roster": 3,
       "route": "market",
       "qty": 2.122,
-      "hourly": 72.5,
-      "perField": 4.03,
+      "hourly": 72.4,
+      "perField": 4.02,
       "roi": 7.74,
       "next": 276,
-      "minutes": 228,
-      "losses": 39.8
+      "minutes": 229,
+      "losses": 39.3
     },
     {
       "n": 36,
@@ -112,12 +112,12 @@
       "roster": 5,
       "route": "market",
       "qty": 2.061,
-      "hourly": -24.6,
-      "perField": -0.68,
-      "roi": -1.29,
+      "hourly": -25.7,
+      "perField": -0.71,
+      "roi": -1.35,
       "next": 506,
       "minutes": null,
-      "losses": 54.9
+      "losses": 54.7
     },
     {
       "n": 72,
@@ -125,8 +125,8 @@
       "roster": 8,
       "route": "coop",
       "qty": 2.207,
-      "hourly": 889.5,
-      "perField": 12.35,
+      "hourly": 889.6,
+      "perField": 12.36,
       "roi": 23.76,
       "next": 944,
       "minutes": 64,
@@ -137,13 +137,13 @@
       "tier": 3,
       "roster": 8,
       "route": "market",
-      "qty": 2.199,
-      "hourly": -223.1,
-      "perField": -3.1,
-      "roi": -5.96,
+      "qty": 2.2,
+      "hourly": -222.8,
+      "perField": -3.09,
+      "roi": -5.95,
       "next": 944,
       "minutes": null,
-      "losses": 63
+      "losses": 63.5
     },
     {
       "n": 144,
@@ -151,7 +151,7 @@
       "roster": 12,
       "route": "coop",
       "qty": 2.339,
-      "hourly": 1725.1,
+      "hourly": 1725.2,
       "perField": 11.98,
       "roi": 23.26,
       "next": 1781,
@@ -163,10 +163,10 @@
       "tier": 4,
       "roster": 12,
       "route": "market",
-      "qty": 2.335,
-      "hourly": -508.7,
-      "perField": -3.53,
-      "roi": -6.86,
+      "qty": 2.336,
+      "hourly": -479.9,
+      "perField": -3.33,
+      "roi": -6.47,
       "next": 1781,
       "minutes": null,
       "losses": 66.1
@@ -176,8 +176,8 @@
       "tier": 5,
       "roster": 16,
       "route": "coop",
-      "qty": 2.427,
-      "hourly": 3909.5,
+      "qty": 2.426,
+      "hourly": 3908.8,
       "perField": 10.86,
       "roi": 21.29,
       "next": 4162,
@@ -190,20 +190,20 @@
       "roster": 16,
       "route": "market",
       "qty": 2.425,
-      "hourly": -1765.2,
+      "hourly": -1765.8,
       "perField": -4.9,
-      "roi": -9.61,
+      "roi": -9.62,
       "next": 4162,
       "minutes": null,
-      "losses": 69.3
+      "losses": 69
     },
     {
       "n": 1008,
       "tier": 5,
-      "roster": 16,
+      "roster": 23,
       "route": "coop",
-      "qty": 2.389,
-      "hourly": 8936.9,
+      "qty": 2.39,
+      "hourly": 8940.5,
       "perField": 8.87,
       "roi": 17.22,
       "next": 10885,
@@ -213,15 +213,15 @@
     {
       "n": 1008,
       "tier": 5,
-      "roster": 16,
+      "roster": 23,
       "route": "market",
-      "qty": 2.388,
-      "hourly": -7687.5,
-      "perField": -7.63,
-      "roi": -14.81,
+      "qty": 2.39,
+      "hourly": -7653.5,
+      "perField": -7.59,
+      "roi": -14.74,
       "next": 10885,
       "minutes": null,
-      "losses": 73.2
+      "losses": 72.9
     }
   ],
   "journey": {
@@ -239,62 +239,62 @@
       {
         "hours": 2,
         "n": 11,
-        "cash": 507,
+        "cash": 546,
         "lv": 4,
-        "roster": 4,
+        "roster": 2,
         "best": 1,
         "upgrades": 0,
-        "draws": 20
+        "draws": 21
       },
       {
         "hours": 12,
-        "n": 18,
-        "cash": 857,
-        "lv": 9,
-        "roster": 4,
+        "n": 19,
+        "cash": 716,
+        "lv": 10,
+        "roster": 5,
         "best": 4,
         "upgrades": 5,
-        "draws": 48
+        "draws": 50
       },
       {
         "hours": 24,
-        "n": 27,
-        "cash": 1235,
+        "n": 28,
+        "cash": 962,
         "lv": 14,
         "roster": 7,
         "best": 5,
         "upgrades": 11,
-        "draws": 79
+        "draws": 80
       },
       {
         "hours": 48,
-        "n": 44,
-        "cash": 1970,
+        "n": 45,
+        "cash": 1543,
         "lv": 21,
-        "roster": 8,
+        "roster": 12,
         "best": 5,
         "upgrades": 23,
-        "draws": 138
+        "draws": 139
       },
       {
         "hours": 96,
         "n": 77,
-        "cash": 3354,
+        "cash": 3629,
         "lv": 33,
-        "roster": 12,
+        "roster": 14,
         "best": 5,
         "upgrades": 47,
-        "draws": 252
+        "draws": 253
       },
       {
         "hours": 180,
         "n": 130,
-        "cash": 5317,
+        "cash": 5711,
         "lv": 50,
-        "roster": 16,
+        "roster": 23,
         "best": 5,
         "upgrades": 89,
-        "draws": 445
+        "draws": 446
       }
     ],
     "missedPlantings": 0,

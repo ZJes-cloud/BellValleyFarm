@@ -126,9 +126,9 @@ t-=12*H;assert(!m.give(s,'mugi',0));t+=12*H
 wait(s,24)
 assert(!m.give(s,'mugi',0).reward);assert.equal(m.give(s,'mugi',0).reward,32)
 assert(!m.give(s,'mugi',0).reward);assert.equal(s.record[32],1)
-for(const key of ['breeze','mail']){
+for(const key of ['breeze','mail','echo']){
  s=fresh();s.star=500
- const focus=key==='mail'?'deer':'sky'
+ const focus=key==='mail'?'deer':key==='echo'?'cupid':'sky'
  for(const [v,expected] of [[0,'hidden'],[.00999999,'hidden'],[.01,'normal'],[.059999,'normal'],[.06,'dust'],[.9999,'dust']]){
   u=v;s.pool[key]={miss:0,opened:0,dup:0,focus,guarantee:true}
   const item=m.draw(s,key)
@@ -167,4 +167,4 @@ for(const ids of [['mugi','mugi'],['tree','letter','apple','mugi'],['unowned']])
  const fake=JSON.parse(JSON.stringify(s));fake.walk.ids=ids
  assert.throws(()=>reload(fake))
 }
-console.log('PASS all jobs, 16 starters, meal rules, hunger and XP, growth, midnight, anti-repeat, rare returns, exchange, gacha boundaries, migration, 100 walking rotations')
+console.log('PASS all jobs, 23 starters, meal rules, hunger and XP, growth, midnight, anti-repeat, rare returns, exchange, gacha boundaries, migration, 100 walking rotations')

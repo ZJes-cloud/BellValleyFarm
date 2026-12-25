@@ -154,4 +154,4 @@ for(const state of [start(),s]){
  }
  reload(state)
 }
-console.log('PASS: 16 starters, 8 jobs, migration, field timers, gifts, 42 batches, 15 projects, 3 routes, 8 sales, 40 landed casts (48 fish), 96 market periods and '+checks+' views')
+console.log('PASS: 23 starters, 8 jobs, migration, field timers, gifts, 42 batches, 15 projects, 3 routes, 8 sales, 40 landed casts (48 fish), 96 market periods and '+checks+' views')

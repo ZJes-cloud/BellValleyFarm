@@ -82,7 +82,7 @@ const KEY='bellvalley.farm.harvest.3'
  await click('meet:mugi');await click('gift:mugi');assert(await el('give:mugi:0').isDisabled())
  await click('close');await click('orders');await click('visit:0');await click('welcome:0')
  assert.equal((await state()).guests[0],1)
- await click('box');await shot('box');await click('odds:breeze');await shot('rules');await click('close')
+ await click('box');await shot('box');await click('box:breeze');await click('odds:breeze');await shot('rules');await click('close')
  const until=(await state()).walk.until
  await p.evaluate(u=>{Date.now=()=>u+1},until);await p.waitForTimeout(900)
  const r=await state()

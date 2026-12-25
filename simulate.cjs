@@ -49,7 +49,7 @@ function check(){
  assert(m.fleetAction(s,'fleet:send:15','2',{}))
  assert(!m.assign(s,'market','tree'));tick(s,120);s=reload(s);assert.equal(s.heroes.mugi.energy,78);assert.equal(m.available(s.heroes.mugi),56)
  tick(s,120);assert.equal(s.heroes.tree.energy,56);tick(s,360);assert.equal(s.heroes.tree.energy,100)
- assert(new Set(m.pals.map(p=>JSON.stringify(m.tree(p)))).size===16)
+ assert(new Set(m.pals.map(p=>JSON.stringify(m.tree(p)))).size===m.pals.length)
  for(let p of m.pals){
   s.owned[p.id]=1;let h=m.hero(s,p.id)
   assert(!m.learn(s,p,9));h.xp=2000;h.extra=6
@@ -62,8 +62,8 @@ function gacha(){
  const s=fresh();s.star=600000
  let hit=0,base=0,bhits=0,bnormal=0,bhidden=0,allHidden=0,hi=0,dup=0,forced=0,mat=0
  for(let i=0;i<300000;i++){
-  let key=i%2?'breeze':'mail',p=m.poolInfo(s,key).pity,idx=p.miss+1,guarantee=p.guarantee
-  const expected=m.pals.find(a=>a.set===key&&!a.rare&&!s.owned[a.id])?.id||(key==='breeze'?'mugi':'tree')
+  let key=['breeze','mail','echo'][i%3],p=m.poolInfo(s,key).pity,idx=p.miss+1,guarantee=p.guarantee
+  const expected=m.pals.find(a=>a.set===key&&!a.rare&&!s.owned[a.id])?.id||m.pals.find(a=>a.set===key&&!a.rare).id
   let r=m.draw(s,key)
   if(idx<=73){base++;if(r.id){bhits++;if(r.rare)bhidden++;else bnormal++}}
   if(r.rare)allHidden++
@@ -168,7 +168,7 @@ function career(hours=180){
 
 check()
 let rolls=gacha(),scenarios=[]
-for(let [n,tier,r] of [[6,1,1],[12,1,2],[18,2,3],[36,2,5],[72,3,8],[144,4,12],[360,5,16],[1008,5,16]]){
+for(let [n,tier,r] of [[6,1,1],[12,1,2],[18,2,3],[36,2,5],[72,3,8],[144,4,12],[360,5,16],[1008,5,m.pals.length]]){
  for(const route of ['coop','market'])scenarios.push(scenario(n,tier,r,true,route))
 }
 let journey=career()

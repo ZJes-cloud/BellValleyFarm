@@ -1,3 +1,4 @@
+import {route} from './talents.js'
 import {walkers} from './walk.js'
 import {pals} from './catalog.js'
 
@@ -9,19 +10,18 @@ const effects={
  yield:['丰收加成',3,18,'farm'],speed:['生长提速',2,14,'farm'],fuel:['燃料节省',3,16,'mill'],craft:['工坊提速',4,22,'mill'],
  sail:['航运溢价',3,14,'sail'],trade:['售出加价',2,9,'market'],order:['订单加价',3,16,'orders'],fish:['珍鱼权重',6,40,'fish'],stand:['摊位加价',4,20,'stand'],town:['共建返金',3,15,'town']
 }
-const paths=[
- ['红伞育苗','yield','speed','order'],['候鸟邮差','order','sail','trade'],['礼仪茶会','stand','town','craft'],['天平裁定','trade','order','town'],
- ['海图测绘','sail','fish','speed'],['风镜领航','speed','sail','yield'],['枕边花园','yield','craft','fuel'],['许愿灯塔','town','order','yield'],
- ['口袋渔场','fish','stand','yield'],['百花时计','speed','fuel','stand'],['雪橇快递','order','speed','sail'],['麋鹿寻踪','fish','trade','sail'],
- ['松饼烘焙','fuel','craft','stand'],['冰湖巧匠','town','fish','fuel'],['苹果商会','trade','stand','order'],['糖屋魔法','craft','yield','trade']
-]
-const theme=p=>paths[p.model]||[p.name+'专长',...paths[p.model%16].slice(1)]
+const routes=new WeakMap()
+function profile(p){
+ if(!routes.has(p))routes.set(p,route(p))
+ return routes.get(p)
+}
+const theme=p=>[profile(p).title,profile(p).slots[0].key]
 function tree(p){
- const [,a,b,c]=theme(p),list=Object.keys(effects).filter(k=>![a,b,c].includes(k))
- const extra=i=>list[(p.model+i)%list.length]
- return [a,b,c,extra(0),a,extra(2),b,extra(4),a,c].map((key,i)=>{
-  let row=i>>1, [name,v,,job]=effects[key]
-  return {key,name,job,value:Math.max(1,Math.round(v*([.9,1,1.14,1.32,1.6][row]+((p.model+i)%3)*.12))),row,lv:1+row*2,points:[1,1,2,2,3][row]}
+ const {slots,left,right}=profile(p)
+ return slots.map(({key,name,power},i)=>{
+  const row=i>>1,job=power?.job||effects[key]?.[3],v=effects[key]?.[1]||1
+  const value=power?1:Math.max(1,Math.round(v*([.9,1,1.14,1.32,1.6][row]+((p.model+i)%3)*.12)))
+  return {key,name,job,power,branch:i%2?right:left,value,row,lv:1+row*2,points:[1,1,2,2,3][row]}
  })
 }
 const hour=3600000
@@ -263,6 +263,34 @@ function work(s,job,ms=0,ids=null,start=Date.now()){
   }else {h.energy=Math.max(0,h.energy-rate);h.xp+=rate*1.8;h.full=Math.max(0,h.full-rate*energyFood(h))}
  }
  return ids
+}
+// A job can share its shift end with another plot. Move just this job's share.
+export function hasten(s,task,job,by,now){
+ const end=Math.max(now,task.end-by),rate=jobs[job][1]
+ for(const part of task.helpers||[]){
+  const h=s.heroes[part.id]
+  if(!h)continue
+  settle(h,now)
+  const w=h.shifts.find(w=>w.job===job&&w.end===part.until)
+  if(!w||w.end<=end)continue
+  w.rate-=rate
+  if(w.rate<1e-6)h.shifts.splice(h.shifts.indexOf(w),1)
+  if(end>now){
+   const next=h.shifts.find(w=>w.job===job&&w.end===end)
+   if(next)next.rate+=rate
+   else h.shifts.push({end,rate,job})
+  }
+  part.until=end
+ }
+ task.end=end
+}
+export function powerBudget(h,cost){
+ return available(h)+1e-7>=cost&&canFinish(h,cost,Math.max(0,finish(h)-h.at))
+}
+export function spendPower(h,cost){
+ h.energy=Math.max(0,h.energy-cost)
+ h.full=Math.max(0,h.full-cost*energyFood(h))
+ h.xp+=cost*1.8
 }
 function validMastery(h,p){
  if(h.mastery===undefined)return true

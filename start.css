@@ -64,4 +64,6 @@ body:has(#arrival) :is(#targets,#hud,#hover){visibility:hidden}
  .goFarm{margin-top:.63em;font-size:1.82em}
 }
 @media(prefers-reduced-motion:reduce){#arrival *{animation:none!important}}
-
+.jumpEcho{display:inline-flex;align-items:center;color:#a83a50;font-weight:900;padding:.12em .65em;border-radius:2em;background:#ffdedb;border:1px solid #f0948a;gap:.2em}
+.jumpEcho:hover{background:#ffd1c1}
+.portrait.valentine:not([aria-pressed=true]){background:linear-gradient(145deg,#ffe3f0,#fffcf3);border-color:#d68aa2;box-shadow:0 .15em 0 #da9ba6}

@@ -18,8 +18,8 @@ export function arrival(onStart){
  <section class="book">
  <div class="binding"></div>
  <h2>选一位伙伴同行</h2>
- <div class="bonus">${img(9)}相伴季<span></span>500 金币 · 6 块农田</div>
- <div class="faces">${pals.map((p,i)=>`<button class="portrait ${p.set==='mail'?'xmas':''}" data-pick="${i}" aria-label="${p.name}${p.rare?'，隐藏款':''}" title="${p.name}${p.rare?' · 隐藏款':''}">${img(p.img)}${p.rare?'<i>★</i>':''}</button>`).join('')}</div>
+ <div class="bonus"><button class="jumpEcho">${img(9)}爱意回响 ›</button><span></span>500 金币 · 6 块农田</div>
+ <div class="faces">${pals.map((p,i)=>`<button class="portrait ${p.set==='mail'?'xmas':p.set==='echo'?'valentine':''}" data-pick="${i}" aria-label="${p.name}${p.rare?'，隐藏款':''}" title="${p.name}${p.rare?' · 隐藏款':''}">${img(p.img)}${p.rare?'<i>★</i>':''}</button>`).join('')}</div>
  <button type="button" class="goFarm">开始试玩 ${svg('right')}</button>
  </section></div>`
  document.body.appendChild(root)
@@ -33,7 +33,10 @@ export function arrival(onStart){
    if(stop)stop()
    stop=showroom(preview,580).interactive(p.model,true)
    label.innerHTML=`<small>${seriesName}${p.rare?' · 隐藏款':''}</small><b>${p.name}</b><span>${theme(p)[0]} · ${skill[0]}</span>`
-   if(cards.length>16)cards[index].scrollIntoView({block:'nearest'})
+   if(cards.length>16){
+    const reel=cards[index].parentElement,dy=cards[index].getBoundingClientRect().top-reel.getBoundingClientRect().top
+    if(dy<0||dy+cards[index].offsetHeight>reel.clientHeight)reel.scrollTop+=dy-reel.clientHeight*.24
+   }
  }
  function begin(){
    if(closed)return
@@ -57,7 +60,8 @@ export function arrival(onStart){
    e.stopPropagation()
    const button=e.target.closest('button')
    if(!button)return
-   if(button.matches('[data-pick]')){select(Number(button.dataset.pick));window.FarmAudio.play('tap')}
+   if(button.matches('.jumpEcho')){select(pals.findIndex(p=>p.set==='echo'));window.FarmAudio.play('tap')}
+   else if(button.matches('[data-pick]')){select(Number(button.dataset.pick));window.FarmAudio.play('tap')}
    else if(button.classList.contains('goFarm'))begin()
  })
  select(0)

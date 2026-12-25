@@ -26,6 +26,18 @@ profiles=[
  ('72980174','Snow',.297,.075,.251,.216,'sit'),
  ('ffdfe31f','Apple',.205,.083,0,0,'sit'),
  ('ed5cef73','Cottage',.207,.073,.243,.316,'sit')]
+echo=globals().get('echo',False) or '--echo' in __import__('sys').argv
+if echo:
+ source=source/'爱意回响'
+ tmp=base.parent/'echo'
+ profiles.extend([
+  ('346a53c8','Cupid',.349,.081,.265,.135,'wing'),
+  ('9541f718','Rose',.332,.08,.235,.128,'cape'),
+  ('b5c7c5ef','Chocolate',.24,.065,.218,.172,'float'),
+  ('d4417b26','Telephone',.351,0,0,0,'sock'),
+  ('85205cc9','Crush',.286,.098,.225,.139,'wing'),
+  ('aa50a6c6','Together',.359,.105,.218,.167,'sit'),
+  ('3ea69ed3','Confession',.315,.081,.21,.164,'float')])
 sc=bpy.context.scene
 def step(a,b,v):
  t=min(1,max(0,(v-a)/(b-a)))
@@ -42,6 +54,8 @@ def new_arm(o,name,neck,leg,arm,side):
   if p:b.parent=ar.edit_bones[p]
  bone('Body',0,0,.092,.11)
  bone('Head',0,0,neck,.39,'Body')
+ if name=='Cupid':bone('Halo',0,0,.86,.08,'Head')
+ if name=='Confession':bone('Balloon',-.278,-.08,.41,.25,'Body')
  for q,sg in (('.L',1),('.R',-1)):
   if leg:bone('Foot'+q,sg*.086,-.02,leg,.062,'Body')
   if arm:bone('Sleeve'+q,sg*side,0,arm,.09,'Body')
@@ -54,7 +68,10 @@ def new_arm(o,name,neck,leg,arm,side):
   foot=(1-step(leg*.54,leg*1.22,z))*step(.0,.048,abs(x)) if leg else 0
   sleeve=step(side*.78,side+.044,abs(x))*(1-step(.023,.109,abs(z-arm)))*(1-foot) if arm else 0
   head=step(neck-.052,neck+.083,z)*(1-sleeve-foot)
+  accessory=step(.876,.927,z) if name=='Cupid' else (step(.57,.72,z)*step(.18,.33,-x) if name=='Confession' else 0)
+  if accessory:groups['Halo' if name=='Cupid' else 'Balloon'].add([v.index],accessory,'REPLACE')
   for n,w in [('Foot'+q,foot),('Sleeve'+q,sleeve),('Head',head),('Body',1-sleeve-head-foot)]:
+   w*=1-accessory
    if w>1e-6:groups[n].add([v.index],w,'REPLACE')
  o.parent=rig
  o.modifiers.new('Soft joints','ARMATURE').object=rig
@@ -77,6 +94,8 @@ def animate(rig,name,style,idx):
    a=t*math.tau
    s,c=math.sin(a),math.cos(a)
    sway=math.sin(a+idx*.7)
+   pose('Halo',.04*c,0,.055*s,.015*(1-c))
+   pose('Balloon',0,.055*s,.086*math.sin(a+.45),.011*(1-c))
    if clip=='Idle':
     bob=.009*(1-c) if style!='float' else .017*(1-c)
     pose('Body',.012*s,.024*s,.017*sway,bob)
@@ -102,6 +121,9 @@ def animate(rig,name,style,idx):
     else:
      pose('Foot'+q,sg*.27*jump,0,sg*.147*jump)
      pose('Sleeve'+q,-.087*wave,0,sg*(.14 if cape else .36)*wave*(1+.42*math.sin(3*a)),.011*wave)
+    if style=='wing':
+     beat=math.sin(a*(2 if clip=='Idle' else 4))
+     pose('Sleeve'+q,-.09*beat,sg*.12*beat,sg*(.12+.19*beat),.009*beat)
   # Correct foot contact in the deformed mesh, retaining intentional lift on jumps.
   plush=rig.children[0]
   for f in range(0,dur+1,2):
@@ -150,13 +172,13 @@ def produce(i):
  bpy.ops.export_scene.gltf(filepath=str(dest/(str(i)+'.glb')),use_selection=True,export_animations=True,export_animation_mode='NLA_TRACKS',export_anim_slide_to_zero=True,export_frame_range=False)
  tx.image=original
  original.pack()
- rig.location=((i%4-1.5)*1.23,0,(3-i//4)*1.18)
+ rig.location=((i%4-1.5)*1.33,0,(1-i//4+4)*1.23) if echo else ((i%4-1.5)*1.23,0,(3-i//4)*1.18)
 def run():
  assert not bpy.data.filepath and all(o.name in ['Cube','Light','Camera'] or o.name.startswith(('tripo','Form')) or o.name.endswith(('.Rig','.Plush')) for o in sc.objects), 'Use a fresh factory scene'
  for o in list(sc.objects):bpy.data.objects.remove(o,do_unlink=True)
  bpy.data.orphans_purge(do_recursive=True)
  sc.frame_start=1;sc.frame_end=149;sc.render.fps=24
- for i in range(globals().get('count',16)):produce(i)
+ for i in (range(16,23) if echo else range(globals().get('count',16))):produce(i)
  sc.timeline_markers.clear()
  for n,i in [('Idle',1),('Walk',81),('Joy',113)]:sc.timeline_markers.new(n,frame=i)
  sc.frame_set(1)
@@ -165,8 +187,8 @@ def run():
   if a.type=='VIEW_3D':
    sp=a.spaces.active;sp.overlay.show_overlays=False
    sp.shading.color_type='TEXTURE';sp.shading.light='FLAT'
-   r=sp.region_3d;r.view_location=(0,0,2.28);r.view_distance=7.9;r.view_rotation=Quaternion((1,0,0),math.pi/2);r.view_perspective='ORTHO'
+   r=sp.region_3d;r.view_location=(0,0,1.11 if echo else 2.28);r.view_distance=5.6 if echo else 7.9;r.view_rotation=Quaternion((1,0,0),math.pi/2);r.view_perspective='ORTHO'
  if globals().get('count',16)==16:
-  out=pathlib.Path(os.environ.get("BRR_OUTPUT",str(base.parent/'BellValley-Pals.blend')))
+  out=pathlib.Path(os.environ.get("BRR_OUTPUT",str(base.parent/('Windbell-Echo.blend' if echo else 'BellValley-Pals.blend'))))
   bpy.ops.wm.save_as_mainfile(filepath=str(out),copy=True,compress=True)
 run()

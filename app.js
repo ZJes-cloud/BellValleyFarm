@@ -1,4 +1,6 @@
-import {cropClimate} from './climate.js'
+import {activate,powerState} from './powers.js'
+import {describe} from './talents.js'
+import {forecast} from './logic.js'
 import {walkers} from './walk.js'
 import {hungry,train,giftDate} from './crew.js'
 import {feed,claimFestival} from './logic.js'
@@ -57,7 +59,7 @@ function visitList(s){
 const $=id=>document.getElementById(id),sound=window.FarmAudio,play=n=>sound.play(n),now=()=>Date.now()
 let preview=-1
 let game,world,mode='',page='',arg='',clean=false,level,fishStop,stamp='',last=now(),savedAt=0,skyKey='',inStore=true
-const info={seed:0,series:series[0].id,last:null,file:null,save:true}
+const info={seed:0,series:'echo',last:null,file:null,save:true}
 function restore(){
  try{
  const raw=localStorage.getItem(KEY)
@@ -244,6 +246,14 @@ function handle(cmd){
  if(!s.owned[k]||!walkers(s).some(a=>a.id===k)){redraw();return}
  play('friend');world.react(null,k);show('pal',k);return
  case 'talk':play('friend');world.react();show('pal',s.active);return
+ case 'screen':{
+ if(page!=='settings'||!['auto','portrait','landscape'].includes(k)||k===window.valleyLayout)return
+ save()
+ if(!info.save)return toast('请先导出存档再切换显示方式')
+ try{localStorage.setItem('valley.layout',k)}catch{return toast('当前无法保存显示设置')}
+ if(window.valleyFramed)parent.postMessage('valley.resize','*')
+ else location.reload()
+ return}
  case 'zoom':world.resize(world.zoom===1?1.18:1);redraw();return
  case 'clean':clean=!clean;redraw();return
  case 'fullscreen':
@@ -332,10 +342,22 @@ function handle(cmd){
  info.picking=false
  break}
  case 'tree':if(p&&s.owned[k]){if(page!=='crew')info.back=['pal',k];show('tree',k)}return
+ case 'power':{
+ if(!p||!(page==='crew'&&s.teams[arg]?.includes(k)||['tree','pal','power'].includes(page)&&arg===k))return
+ const slot=Number(j),state=powerState(s,p,slot)
+ if(!state)return
+ info.power=slot;show('power',k);return}
+ case 'castskill':{
+ if(page!=='power'||arg!==k||Number(j)!==info.power)return
+ const [,,,day,target]=cmd.split(':')
+ const result=activate(s,p,info.power,target,Number(day))
+ toast(result.msg,p.img)
+ if(!result.ok){show('power',k,true);return}
+ play('level');memo='伙伴技能';changed();show('tree',k);return}
  case 'learn':{
  if(page!=='tree'||arg!==k||!p||!learn(s,p,Number(j),msg=>toast(msg,p.img)))return
  const node=stats(s,p).nodes[Number(j)]
- play('level');toast(node.name+' · '+node.rank+' 级（+'+node.current+'%）',p.img);break}
+ play('level');toast(node.name+' · '+node.rank+' 级 · '+(node.power?describe(node.power,node.rank):'+'+node.current+'%'),p.img);break}
  case 'convert':case 'study':
  if(!train(s,p,a==='convert',msg=>toast(msg,p.img)))return
  play('quest');break
@@ -399,7 +421,7 @@ function tick(){
  toast(seasons[d.season]+'季 '+d.month+' 月 '+d.day+' 日 · '+weathers[d.sky][0]+'　心愿单额度已恢复',5)
  info.visit=visitList(s);save()
  }
- if(days&&['orders','calendar','visit','sail','guild','seed','mill','stand'].includes(page)||newPeriod&&['market','guild','mill','bag','seed','town'].includes(page))show(page,arg,true)
+ if(days&&['orders','calendar','visit','sail','guild','seed','mill','stand','power'].includes(page)||newPeriod&&['market','guild','mill','bag','seed','town','power'].includes(page))show(page,arg,true)
  if(signature()!==stamp){
 
  redraw()
@@ -422,7 +444,7 @@ function events(){
  if(!el||e.pointerType==='touch')return
  const id=+el.dataset.a.split(':')[1],t=game.fields[id],h=$('hover'),r=el.getBoundingClientRect()
  world.highlight(id%18)
- const climate=t&&cropClimate(crops[t.id],t.waterDay??game.day)
+ const climate=t&&forecast(game,t).climate
  h.textContent=!t?mode==='seed'?'播种'+crops[info.seed].name:'点击播种':crops[t.id].name+' · '+(stage(t)===2?'点击收获':(t.wet?'已浇水':'点击浇水')+' · 丰收 +'+chance(game,t)+' 点')+' · '+(climate.local?'当季 +':'反季 ')+climate.percent+'%'
  h.style.cssText=`display:block;left:${Math.max(80,Math.min(innerWidth-80,r.x+r.width/2))}px;top:${r.y-14}px`
  })

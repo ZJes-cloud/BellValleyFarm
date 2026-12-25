@@ -1,10 +1,10 @@
 const pw=require('playwright'),fs=require('fs'),esbuild=require('esbuild'),sharp=require('sharp'),path=require('path')
 const code=esbuild.buildSync({stdin:{contents:`import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'; Object.assign(window,{T,GLTFLoader})`,resolveDir:process.cwd()},bundle:true,write:false}).outputFiles[0].text
-const final=true
+const final=true,echo=process.argv.includes('--echo')
 ;(async()=>{
 const browser=await pw.chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
 try{
-const p=await browser.newPage({viewport:{width:1000,height:1000},offline:true})
+const p=await browser.newPage({viewport:{width:1000,height:echo?500:1000},offline:true})
 p.on('pageerror',e=>console.log('error',e.message))
 await p.addScriptTag({content:code})
 await p.evaluate(()=>{
@@ -16,7 +16,7 @@ for(let [x,y,z,tint,i] of [[-4,6,6,0xfff7ea,1.94],[4,1,3,0xfffaff,.68],[4,6,-5,0
 }
 document.body.style='margin:0;background:#f3e4c9;display:grid;grid-template-columns:repeat(4,1fr)'
 })
-for(let i=0;i<16;i++){
+for(let i=echo?16:0;i<(echo?23:16);i++){
 const val=await p.evaluate(async([i,data,final])=>{
  let {scene,animations}=await new GLTFLoader().parseAsync(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer,'')
  S.add(scene)
@@ -29,6 +29,6 @@ const val=await p.evaluate(async([i,data,final])=>{
 },[i,fs.readFileSync('models/'+i+'.glb').toString('base64'),final])
 if(final){console.log(i,val[1]);await sharp(Buffer.from(val[0],'base64')).resize(420).webp({quality:94}).toFile('art/piro'+i+'.webp')}
 }
-await p.screenshot({path:'docs/pals.jpg',quality:94})
+await p.screenshot({path:echo?'docs/echo.jpg':'docs/pals.jpg',quality:94})
 }finally{await browser.close()}
 })()

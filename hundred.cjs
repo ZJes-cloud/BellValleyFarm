@@ -2,7 +2,7 @@
 // Real clock for field, hunger, energy, market, gifts and machine completion is simulated.
 const assert=require('node:assert/strict'),es=require('esbuild'),fs=require('fs')
 const mod={exports:{}}
-new Function('module',es.buildSync({stdin:{contents:['logic','climate','catalog','crew','exchange','guild','fishery','walk'].map(m=>`export * from './${m}.js'`).join('\n'),resolveDir:__dirname},platform:'node',bundle:true,format:'cjs',write:false}).outputFiles[0].text)(mod)
+new Function('module',es.buildSync({stdin:{contents:['logic','climate','catalog','crew','exchange','guild','fishery','walk','powers'].map(m=>`export * from './${m}.js'`).join('\n'),resolveDir:__dirname},platform:'node',bundle:true,format:'cjs',write:false}).outputFiles[0].text)(mod)
 const m=mod.exports,H=3600000
 // --year uses the same starts and RNG seeds for an entire four-season cycle.
 const annual=process.argv.includes('--year'),hours=annual?m.YEAR:100
@@ -17,6 +17,8 @@ const profiles=[
  {profile:'active',minutes:15,fish:1,workers:8,draw:1,gifts:8},
  {profile:'solo',minutes:30,fish:0,workers:0,draw:1,gifts:0}
 ]
+// Same budget, seed and team in each pair. Compare actual casting against keeping the same skills passive.
+if(!annual)for(const cast of [false,true])profiles.push({...profiles[1],profile:cast?'onDuty':'trained',fish:0,special:true,cast})
 if(annual)profiles.push({...profiles[1],profile:'seasonal',preferInSeason:true})
 function run(cfg,trial){
  seed=70096+trial
@@ -26,7 +28,7 @@ function run(cfg,trial){
  assert(m.startWith(s,'mugi'))
  assert.deepEqual([s.coin,s.fields.length,s.star],[500,6,0])
  if(cfg.fish)assert(m.lakeAction(s,'lake:pick:mugi').ok)
- let casts=0,escaped=0,inZone=0,divine=0,rodTime=0
+ let powers=0,casts=0,escaped=0,inZone=0,divine=0,rodTime=0
  let minCash=s.coin,maxPlots=6,missed=0,planted=0,tasks=0,paused=0,mealcost=0,gifts=0,rare=0,guard=0,roams=0,invest=0,marketIncome=0,losses=0,trades=0
  const events=[]
  const amount=i=>s.bag[i]||0
@@ -38,7 +40,7 @@ function run(cfg,trial){
   order:s.counts.order||0,gifts:s.counts.gift||0,returns:s.counts.souvenir||0,
   spent:invest,foodCost:Math.round(mealcost),giftCost:Math.round(gifts),rareSales:rare,trades,losses,
   stoppedPct:tasks?+(100*paused/tasks).toFixed(2):0,missedPct:planted?+(100*missed/planted).toFixed(2):0,
-  minCash,freeSeeds:guard,roams,marketIncome
+  minCash,freeSeeds:guard,roams,marketIncome,...(cfg.special?{powers}:{})
  })
  events.push({hour:0,...output()})
  for(let elapsed=0;elapsed<=hours*60;elapsed+=cfg.minutes){
@@ -105,7 +107,7 @@ function run(cfg,trial){
   }
   let spins=Math.floor(s.star/2*cfg.draw)
   while(spins-->0){
-   const target=m.pals.find(p=>!s.owned[p.id]&&!p.rare)||m.pals.find(p=>!s.owned[p.id])||m.pals[cycle%16]
+   const target=m.pals.find(p=>!s.owned[p.id]&&!p.rare)||m.pals.find(p=>!s.owned[p.id])||m.pals[cycle%m.pals.length]
    const key=target.set
    s.pool[key]=m.poolInfo(s,key).pity;s.pool[key].focus=target.id
    assert(m.draw(s,key))
@@ -129,10 +131,17 @@ function run(cfg,trial){
    }
    tasks++;if(m.hungry(h))paused++
    if(m.hungry(h))continue
-   if(id!==s.lake.angler&&!m.jobOf(s,id))assert(m.assign(s,posts[j-Number(!!cfg.fish)],id))
+   if(id!==s.lake.angler&&!m.jobOf(s,id)){
+    const job=cfg.special?m.tree(p)[8].job:posts[j-Number(!!cfg.fish)]
+    if(s.teams[job].length<2)assert(m.assign(s,job,id))
+   }
    if(j<2&&s.dust>=15&&m.stats(s,p).lv<9)m.train(s,p)
-   const order=[0,2,4,6,8,1,3,5,7,9]
+   const order=cfg.special?[0,2,4,6,8]:[0,2,4,6,8,1,3,5,7,9]
    for(const i of order)m.learn(s,p,i)
+   if(cfg.cast&&!['day','mugi'].includes(p.id)&&hour<hours&&h.nodes.includes(8)){
+    const target=m.powerChoices(s,p,8)[0]
+    if(target&&m.activate(s,p,8,target.target,s.day).ok)powers++
+   }
    if(m.stats(s,p).lv>=9&&s.dust>=40&&m.stats(s,p).pts<3)m.train(s,p,true)
   }
   if(cfg.workers&&!s.work.length&&hour<hours&&s.coin>n*32){
@@ -157,7 +166,7 @@ function run(cfg,trial){
    const options=m.crops.filter(c=>c.level<=s.lv&&c.minutes<=Math.max(25,cfg.minutes)&&(!cfg.preferInSeason||m.inSeason(c,season)))
    assert(options.length>0)
    // Hold enough to sow the most expensive planned seed over the expanded area.
-   const reserve=cfg.preferInSeason?Math.max(...options.map(c=>m.expansionPlan(s,c.id).reserve))+98:n*(cfg.minutes===60?64:35)+98
+   const reserve=cfg.preferInSeason||cfg.special?Math.max(...options.map(c=>m.expansionPlan(s,c.id).reserve))+98:n*(cfg.minutes===60?64:35)+98
    const spare=s.coin-reserve
    const i=s.tiers.indexOf(Math.min(...s.tiers))
    if(n>=12&&cycle%4===2&&spare>=m.upgradePrice(s,i)){
@@ -170,7 +179,19 @@ function run(cfg,trial){
      if(!m.sow(s,i,id)&&!m.sow(s,i,0)){missed++;continue}
      if(!s.fields[i].paid)guard++
     }
+    // In paired trials the starter covers the first four newly watered plots,
+    // then rests instead of reserving every minute of the next six hours.
+    if(cfg.special&&i===4&&m.jobOf(s,'mugi'))assert(m.assign(s,'farm','mugi'))
     if(!s.fields[i].wet)assert(m.water(s,i))
+    if(cfg.cast&&i===3)for(let j=0;j<3;j++){
+     const p=m.pals[0],target=m.powerChoices(s,p,8)[0]
+     if(!target)break
+     assert(m.activate(s,p,8,target.target,s.day).ok)
+     powers++
+     const k=Number(target.target),crop=s.fields[k].id
+     assert(m.harvest(s,k,true))
+     assert(m.sow(s,k,crop));assert(m.water(s,k))
+    }
    }
   }
   minCash=Math.min(minCash,s.coin)

@@ -143,7 +143,7 @@ const yes=(msg='')=>({ok:true,msg})
 const no=msg=>({ok:false,msg})
 const reset=()=>({id:-1,side:'sell',qty:1,group:'all',sort:0,hours:6,scope:'all'})
 function state(info){return info.exchange||(info.exchange=reset())}
-export function marketAction(s,cmd,info={}){
+export function marketAction(s,cmd,info={},auction=0,caster=null){
   const [prefix,op,key,quantity,period,amount]=String(cmd).split(':')
   if(prefix!=='ex')return no('交易指令无效')
   const ui=state(info),id=+key,n=+quantity
@@ -156,6 +156,11 @@ export function marketAction(s,cmd,info={}){
   if(op==='qty'&&num(n,1)){ui.id=id;ui.qty=n;return yes()}
   if(!['buy','sell'].includes(op)||!num(n,1))return no('数量必须是正整数')
   const at=Date.now(),q=quote(s,id,n,op,at),m=s.market
+  if(auction&&op==='sell'&&n===1){
+    const extra=Math.min(120,Math.round(q.amount*auction/100))
+    q.amount+=extra;q.profit=round(q.profit+extra)
+    if(!num(s.coin+q.amount))return no('金币余额已达上限')
+  }
   if(+period!==q.t||+amount!==q.amount)return no('报价已更新，请核对净额后重新确认')
   if(q.why)return no(q.why)
   const buy=op==='buy'
@@ -165,7 +170,7 @@ export function marketAction(s,cmd,info={}){
   const profit=round(m.profit+q.profit)
   if(![inTotal,outTotal,sold].every(v=>num(v))||!moneyOk(profit))return no('交易记录已达到存档上限')
   if((buy?stock(s,id,n,q.unit,'buy'):stock(s,id,-n))===false)return no('库存刚刚发生变化，请核对数量')
-  work(s,'market')
+  work(s,'market',0,caster?team(s,'market').filter(k=>k!==caster):null)
   s.coin+=buy?-q.amount:q.amount
   Object.assign(s.counts,{marketIn:inTotal,marketOut:outTotal,sold})
   m.profit=profit
