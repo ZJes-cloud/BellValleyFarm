@@ -42,6 +42,21 @@ internal static class QA{
           using(var bmp=new Bitmap(form.Width,form.Height)){
             form.DrawToBitmap(bmp,new Rectangle(0,0,form.Width,form.Height));bmp.Save(setup?"setup.png":"launcher.png");
           }
+          if(!setup){
+            var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            var tray=(NotifyIcon)typeof(Launcher).GetField("tray",flags).GetValue(form);
+            var opt=(CheckBox)typeof(Launcher).GetField("discovery",flags).GetValue(form);
+            Require(opt.Enabled&&opt.Checked&&tray.Visible);
+            form.Close();
+            Require(!form.IsDisposed&&!form.Visible&&tray.Visible);
+            tray.ContextMenuStrip.Items[1].PerformClick();
+            Require(!opt.Checked);
+            tray.ContextMenuStrip.Items[1].PerformClick();
+            Require(opt.Checked);
+            tray.ContextMenuStrip.Items[2].PerformClick();
+            Require(form.IsDisposed&&!tray.Visible);
+            Console.WriteLine("PASS tray background, toggle, explicit quit");
+          }
         }
     }
     Install.Remove();

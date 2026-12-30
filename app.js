@@ -146,7 +146,6 @@ function networkAction(key,id){
   return show(page)
  }
  if(key==='discover'){
-  if(!lan.on&&!net.ready)return net.request()
   lan.toggle(!lan.on);return show(page)
  }
  if(key==='nearRefresh'){net.found=null;lan.reload();return show(page)}

@@ -4,11 +4,11 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("孢绒绒 · 风铃谷 3.6.3 · 邻里花园")]
-[assembly: AssemblyProduct("风铃谷 3.6.3 · 邻里花园")]
+[assembly: AssemblyTitle("孢绒绒 · 风铃谷 3.6.4 · 邻里花园")]
+[assembly: AssemblyProduct("风铃谷 3.6.4 · 邻里花园")]
 [assembly: AssemblyDescription("每用户安装与桌面启动器")]
-[assembly: AssemblyVersion("3.6.3.0")]
-[assembly: AssemblyFileVersion("3.6.3.0")]
+[assembly: AssemblyVersion("3.6.4.0")]
+[assembly: AssemblyFileVersion("3.6.4.0")]
 
 internal static class ValleyTrial
 {

@@ -12,10 +12,33 @@ using System.Threading;
 internal sealed class FarmLan : IDisposable {
     const int Port=42763;
     const string Prefix="BellValley/1/";
+    // Older clients ignore this prefix instead of showing an idle farm as online.
+    const string Away="BellValley/0/";
     static readonly IPAddress Group=IPAddress.Parse("239.255.73.63");
     readonly string token=Guid.NewGuid().ToString("N");
     readonly TcpListener loop=new TcpListener(IPAddress.Loopback,0);
     readonly Dictionary<string,long> peers=new Dictionary<string,long>();
+    readonly HashSet<string> offline=new HashSet<string>();
+    readonly string preference;
+    bool enabled;
+    internal bool Enabled { get {lock(gate)return enabled;} }
+    internal bool Playing { get {lock(gate)return self!=""&&clock.ElapsedMilliseconds<expires;} }
+    internal bool SetEnabled(bool on){
+        lock(gate){
+            if(!on){enabled=false;Stop();}
+            string tmp=preference+"."+Guid.NewGuid().ToString("N");
+            try{
+                Directory.CreateDirectory(Path.GetDirectoryName(preference));
+                File.WriteAllText(tmp,on?"on":"off");
+                if(File.Exists(preference))File.Replace(tmp,preference,null);
+                else File.Move(tmp,preference);
+                enabled=on;
+                return true;
+            }catch(IOException){return false;}
+            catch(UnauthorizedAccessException){return false;}
+            finally{try{File.Delete(tmp);}catch{}}
+        }
+    }
     readonly object gate=new object();
     readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
     volatile bool closed;
@@ -24,7 +47,9 @@ internal sealed class FarmLan : IDisposable {
     UdpClient udp;
     List<UnicastIPAddressInformation> nets=new List<UnicastIPAddressInformation>();
     internal string Fragment { get; private set; }
-    internal FarmLan(){
+    internal FarmLan(string folder){
+        preference=Path.Combine(folder,"lan-choice.txt");
+        enabled=!File.Exists(preference)||File.ReadAllText(preference)=="on";
         loop.Start(4);
         Fragment=":"+((IPEndPoint)loop.LocalEndpoint).Port+":"+token;
         new Thread(Listen){IsBackground=true}.Start();
@@ -37,7 +62,7 @@ internal sealed class FarmLan : IDisposable {
     }
     void Stop(){
         if(udp!=null)udp.Close();
-        udp=null;peers.Clear();nets.Clear();error="";checkAt=sendAt=0;
+        udp=null;peers.Clear();offline.Clear();nets.Clear();error="";checkAt=sendAt=0;
     }
     static bool Private(byte[] b){
         return b[0]==10 || b[0]==172&&b[1]>=16&&b[1]<=31 || b[0]==192&&b[1]==168;
@@ -72,13 +97,13 @@ internal sealed class FarmLan : IDisposable {
         if(nets.Count==0)throw new SocketException();
     }
     void Step(long now){
-        if(self==""||now>=expires){if(udp!=null||error!="")Stop();return;}
+        if(!enabled||self==""){if(udp!=null||error!="")Stop();return;}
         if(now>=checkAt){
             Join();checkAt=now+5000;
         }
         if(udp==null)return;
         if(now>=sendAt){
-            var data=Encoding.ASCII.GetBytes(Prefix+self);
+            var data=Encoding.ASCII.GetBytes((now<expires?Prefix:Away)+self);
             foreach(var n in nets){
                 udp.Client.SetSocketOption(SocketOptionLevel.IP,SocketOptionName.MulticastInterface,n.Address.GetAddressBytes());
                 udp.Send(data,data.Length,new IPEndPoint(Group,Port));
@@ -90,11 +115,15 @@ internal sealed class FarmLan : IDisposable {
             var data=udp.Receive(ref ep);
             if(data.Length!=Prefix.Length+9||ep.Port!=Port||!Local(ep.Address))continue;
             var msg=Encoding.ASCII.GetString(data);
-            if(!msg.StartsWith(Prefix,StringComparison.Ordinal))continue;
+            bool idle=msg.StartsWith(Away,StringComparison.Ordinal);
+            if(!idle&&!msg.StartsWith(Prefix,StringComparison.Ordinal))continue;
             string id=msg.Substring(Prefix.Length);
-            if(id!=self&&Regex.IsMatch(id,"^[1-9][0-9]{8}$")&&(peers.Count<64||peers.ContainsKey(id)))peers[id]=now;
+            if(id!=self&&Regex.IsMatch(id,"^[1-9][0-9]{8}$")&&(peers.Count<64||peers.ContainsKey(id))){
+                peers[id]=now;
+                if(idle)offline.Add(id);else offline.Remove(id);
+            }
         }
-        foreach(var id in new List<string>(peers.Keys))if(now-peers[id]>12000)peers.Remove(id);
+        foreach(var id in new List<string>(peers.Keys))if(now-peers[id]>12000){peers.Remove(id);offline.Remove(id);}
     }
     void Discovery(){
         while(!closed){
@@ -134,17 +163,31 @@ internal sealed class FarmLan : IDisposable {
         string body="{}";
         if(lines[0]!="OPTIONS /presence HTTP/1.1"){
             if(lines[0]!="POST /presence HTTP/1.1"||headers["X-Valley"]!=token)return;
-            string id=headers["X-Farm"];
-            if(id!="off"&&!Regex.IsMatch(id,"^[1-9][0-9]{8}$"))return;
+            string action=headers["X-Farm"];
+            if(!Regex.IsMatch(action,@"\A(?:off|on|status|clear|(?:away:|hidden:)?[1-9][0-9]{8})\z"))return;
             lock(gate){
-                if(id=="off")id="";
-                if(self!=id){Stop();self=id;}
-                expires=clock.ElapsedMilliseconds+11000;
+                if(closed)return;
+                bool saved=true;
+                if(action=="off"||action=="on")saved=SetEnabled(action=="on");
+                else if(action=="clear"){self="";Stop();}
+                else if(action.StartsWith("away:")){
+                    if(self==action.Substring(5)){expires=0;sendAt=0;}
+                }else if(action!="status"){
+                    bool hidden=action.StartsWith("hidden:");
+                    var id=hidden?action.Substring(7):action;
+                    if(self!=id){Stop();self=id;}
+                    if(clock.ElapsedMilliseconds>=expires)sendAt=0;
+                    expires=clock.ElapsedMilliseconds+(hidden?75000:11000);
+                }
                 var list=new List<string>(peers.Keys);list.Sort();
-                body="{\"error\":\""+error+"\",\"ids\":["+(list.Count==0?"":"\""+string.Join("\",\"",list.ToArray())+"\"")+"]}";
+                body="{\"error\":\""+(saved?error:"save")+"\",\"enabled\":"+(enabled?"true":"false")+
+                    ",\"offline\":"+Ids(list.FindAll(offline.Contains))+",\"ids\":"+Ids(list)+"}";
             }
         }
         byte[] response=Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: null\r\nAccess-Control-Allow-Methods: POST\r\nAccess-Control-Allow-Headers: X-Valley, X-Farm\r\nAccess-Control-Allow-Private-Network: true\r\nAccess-Control-Max-Age: 300\r\nConnection: close\r\nContent-Length: "+body.Length+"\r\n\r\n"+body);
         s.Write(response,0,response.Length);
+    }
+    static string Ids(List<string> list){
+        return list.Count==0?"[]":"[\""+string.Join("\",\"",list.ToArray())+"\"]";
     }
 }
