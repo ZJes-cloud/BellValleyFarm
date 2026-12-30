@@ -4,7 +4,7 @@ import {fish} from './catalog.js'
 import {price} from './exchange.js'
 import {DIVINE_STREAK,startCast,gauge,cancelCast,style,reel,tabs,clock,supply,baits,gear,strokes,clues,visitView} from './fishery.js'
 
-export function mountFish(s,info,{play,toast,save,changed}){
+export function mountFish(s,info,{play,toast,save,changed,record=()=>{}}){
  const host=document.getElementById('river')
  if(!host)return ()=>{}
  const area=host.closest('.lake-v2'),find=sel=>area.querySelector(sel),l=s.lake
@@ -47,6 +47,7 @@ export function mountFish(s,info,{play,toast,save,changed}){
   const result=startCast(s)
   if(!result.ok){toast(result.msg,13);return}
   cast=result.cast
+  record(s,'cast',{pal:l.angler})
   score.hidden=true;lock(true)
   find('#dock-supply').textContent=cast.wild?'空钩守钓':baits[cast.bait].name+' · 使用中'
   dock.innerHTML=`<div class="rod-method">${strokes.map(([name,...options],j)=>`<div>
@@ -84,6 +85,7 @@ export function mountFish(s,info,{play,toast,save,changed}){
   if(!cast)return
   const r=reel(s,Math.random,now)
   if(!r.ok&&now<cast.bite){toast(r.msg,13);return}
+  record(s,r.ok?'catch':'miss',{item:r.ok?fish[r.i].id:undefined,n:r.qty,pal:l.angler})
   changed()
   if(!r.ok){play('fail');idle(r.msg);return}
   play('fish');view.celebrate()
@@ -101,6 +103,7 @@ export function mountFish(s,info,{play,toast,save,changed}){
  function stop(){
   if(!cast)return
   cancelCast(s)
+  record(s,'stop')
   idle('已收线，钓手开始休息')
   save()
  }
@@ -139,7 +142,7 @@ export function mountFish(s,info,{play,toast,save,changed}){
  }
  draw(performance.now())
  function dispose(){
-  if(cast){cancelCast(s);save()}
+  if(cast){cancelCast(s);record(s,'stop');save()}
   cancelAnimationFrame(frame)
   dock?.removeEventListener('click',click)
   document.removeEventListener('keydown',key)

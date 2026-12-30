@@ -1,6 +1,7 @@
 import {btn,act,card,money,img,esc,wrap} from './views.js'
 import {pals,crops} from './catalog.js'
 import {portrait,STAR_PRICE} from './logic.js'
+import {activityNote,preference} from './activity.js'
 const image=id=>pals.find(p=>p.id===id)?.img||'piro0'
 const note=t=>`<p class="hint">${t}</p>`
 const entry=(id,val,place,max=12)=>`<input autocomplete="off" id="${id}" maxlength="${max}" value="${esc(val)}" placeholder="${place}">`
@@ -49,7 +50,7 @@ export function socialPanel(type,s,n,info){
  switch(type){
  case 'naming':return wrap('给农场起个名字',5,`<div class="nb-welcome">${img(pal.img)}<h2>${pal.name}在等你</h2>
  ${entry('farmTitle',s.name==='孢绒绒农场'?'':s.name,'孢绒绒农场')}${note('留空使用「孢绒绒农场」，以后可以点头像修改。')}${tool('title','进入农场','gold')}
- ${note('联网时自动保存进度并分配唯一 ID。添加好友后可以互访和操作田地。')}</div>`)
+ ${note('联网时分配唯一 ID。'+activityNote)}<label class="row"><input type="checkbox" style="width:18px;height:18px" id="shareActivity" ${preference()==='on'?'checked':''}>允许本机操作统计（可选）</label></div>`)
  case 'mycard':return wrap('农场名片',pal.img,`<div class="col">${idCard(s,n)}
  ${line(entry('farmTitle',s.name,'孢绒绒农场'),tool('title','保存名字'))}
  ${n.ready&&n.publicName!==s.name?note('当前对外展示为「'+esc(n.publicName)+'」，可在微信端保存名字进行审核。'):''}

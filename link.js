@@ -1,4 +1,5 @@
 import {KEY,load,validFarmID} from './logic.js'
+import {packet,acknowledge} from './activity.js'
 
 // This credential is separate from portable game saves. It is never a farm ID.
 const endpoint='https://grain-d4gvbnrgb44cedcc7-1584935670.ap-shanghai.app.tcloudbase.com/valley/desktop/v1'
@@ -76,7 +77,9 @@ export function connect(host,send=call){
   if(!s.syncRev||s.syncDirty){
    req.save=JSON.stringify(s);req.checkName=!s.syncRev||s.name!==n.lastName
   }
+  req.stats=packet(req.id)
   const r=await send(req)
+  acknowledge(req.id,req.stats,r)
   if(!r.id)return fail(r)
   if(r.restore&&(n.stamp!==at||host.defer()))return false
   apply(r)

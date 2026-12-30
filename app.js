@@ -1,5 +1,6 @@
 import {reclaim,movePlot,fieldOrder,uproot,rename,chooseAvatar,exchangeStars,validFarmID} from './logic.js'
 import {connect} from './link.js'
+import {observe,record,preference,setPreference,activityNote,packet} from './activity.js'
 import {socialPanel,awayHud} from './neighbors.js'
 import {PAGE_SIZE} from './logic.js'
 import {activate,powerState} from './powers.js'
@@ -92,7 +93,22 @@ const plotNumber=j=>(net.garden?.page??game.page)*PAGE_SIZE+j
 function onStart(){
  if(!game.welcomed)return beginTrial()
  if(!game.named)show('naming')
- else net.tick()
+ else{
+  if(preference()===null&&!$('activityChoice')){
+   const banner=document.createElement('aside')
+   banner.id='activityChoice'
+   banner.style.cssText='position:absolute;z-index:5;left:50%;transform:translateX(-50%);top:12%;width:min(92%,445px);background:#fffae2;border:2px solid #976039;color:#67422a;border-radius:20px;padding:15px 20px;box-shadow:0 6px 24px #51341e44;font:14px/1.6 Microsoft YaHei,sans-serif'
+   banner.innerHTML='<b>帮助我们改善农场体验</b><p style="margin:5px 0 10px">'+activityNote+'</p><div class="middle"><button class="act tiny mild">保持关闭</button><button class="act tiny gold">允许统计</button></div>'
+   banner.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+    if(!setPreference(!!i))return toast('无法保存设置')
+    banner.remove()
+    if(i)record(game,'start')
+   })
+   $('farm').appendChild(banner)
+  }
+  record(game,'start')
+  net.tick()
+ }
 }
 function remoteWork(action,index,extra={}){
  const g=net.garden
@@ -142,6 +158,10 @@ function networkAction(key,id){
   if(!rename(game,$('farmTitle').value))return toast('请输入 1 至 12 个汉字、字母或数字')
   if(!game.avatar)game.avatar=game.active
   const first=page==='naming'
+  if(first){
+   setPreference(!!$('shareActivity')?.checked)
+   record(game,'start',{pal:game.active})
+  }
   if(first)dismiss()
   changed();if(navigator.onLine)net.request('sync',{},true)
   if(first)toast(!game.quest&&!stat(game,'harvest')?'点成熟作物，收下第一份礼物吧':'欢迎来到'+esc(game.name),5)
@@ -210,6 +230,7 @@ function bindDragging(){
   if(!d||e.pointerId!==d.id)return
   const to=Number(d.over?.dataset.slot);eat=!!d.ghost;reset()
   if(eat&&movePlot(game,d.page,d.index%PAGE_SIZE,d.from,to)){
+   record(game,'drag',{slot:d.index+1})
    play('plant');world.burst(to,'#fff1af',12);changed()
   }
  })
@@ -343,7 +364,7 @@ function show(type,key='',keep=false){
  if(type==='reveal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(info.last.model,true,true)
  if(type==='pal'&&$('showroom'))stopPreview=showroom($('showroom'),530).interactive(pals.find(x=>x.id===key).model,true,info.celebrate===key)
  info.celebrate=''
- if(type==='fish')fishStop=mountFish(game,info,{play,toast,save,changed:()=>{memo='垂钓与升级';changed()},show})
+ if(type==='fish')fishStop=mountFish(game,info,{play,toast,save,record,changed:()=>{memo='垂钓与升级';changed()},show})
 
 }
 function update(){changed();if(page&&page!=='fish')show(page,arg,true)}
@@ -384,6 +405,18 @@ function selectTool(a){
  redraw()
 }
 function handle(cmd){
+ if(choosing||net.locked||page==='naming'&&cmd!=='net:title')return
+ if(cmd==='activity'&&page==='settings'){
+  const enabled=preference()!=='on'
+  if(!setPreference(enabled))return toast('无法保存统计设置')
+  $('activityChoice')?.remove()
+  if(enabled)record(game,'start')
+  show('settings','',true)
+  return toast(enabled?'已开启本机操作统计':'已关闭，未发送的操作记录已清空')
+ }
+ return observe(game,cmd,info,net.garden,()=>dispatch(cmd))
+}
+function dispatch(cmd){
  const s=game,[a,k,j]=cmd.split(':'),i=Number(k),p=pals.find(v=>v.id===k)
  if(choosing||net.locked||page==='naming'&&cmd!=='net:title')return
  if(a==='net')return networkAction(k,j)
@@ -419,7 +452,7 @@ function handle(cmd){
   changed()
   if(a==='lake'&&res.go!==undefined)show('fish',res.go)
   else show(page,arg,true)
-  return
+  return res.ok
  }
  if(a==='guildact'||a==='fleet'){
   const str=a==='fleet'?fleetAction(s,cmd,arg,info):guildAction(s,cmd)
@@ -553,7 +586,7 @@ function handle(cmd){
  const result=activate(s,p,info.power,target,Number(day))
  toast(result.msg,p.img)
  if(!result.ok){show('power',k,true);return}
- play('level');memo='伙伴技能';changed();show('tree',k);return}
+ play('level');memo='伙伴技能';changed();show('tree',k);return true}
  case 'learn':{
  if(page!=='tree'||arg!==k||!p||!learn(s,p,Number(j),msg=>toast(msg,p.img)))return
  const node=stats(s,p).nodes[Number(j)]
@@ -607,6 +640,7 @@ function handle(cmd){
  default:show(a,k||'');return
  }
  update()
+ return true
 }
 function signature(){let t=now(),d=calendar(game);return [game.day,game.walk?.until,giftDate(),...info.walkers.map(a=>hungry(hero(game,a.id))),d.night,!!shipReady(game),(['whole','estate'].includes(page)?game.fields.reduce((n,a)=>n+(stage(a,t)===2),0):0),...visible().map(a=>stage(a,t)),...game.work.map(a=>a.end<=t)].join('|')}
 function tick(){
@@ -676,14 +710,14 @@ function events(){
  sound.unlock()
  if(e.key==='Escape'){if(preview>=0)return handle('leaveTour');if(page)dismiss();else{clean=false;mode='';redraw()}return}
  if(page||clean||preview>=0)return
- if(e.code==='Space'){e.preventDefault();batch()}
+ if(e.code==='Space'){e.preventDefault();handle('all')}
  else if(/^[1-7]$/.test(e.key))handle(['seed','water','harvest','bag','market','mill','build'][+e.key-1])
  })
  window.addEventListener('resize',()=>{world.resize();redraw()})
  window.addEventListener('pagehide',()=>{fishStop?.pause?.();save()})
  document.addEventListener('visibilitychange',()=>{last=now();if(document.hidden){
   fishStop?.pause?.();save()
-  if(game.syncDirty&&navigator.onLine&&!net.busy)net.request('sync',{},true)
+  if((game.syncDirty||packet(game.farmID).rows.length)&&navigator.onLine&&!net.busy)net.request('sync',{},true)
  }else{net.wake();net.next=0;tick();redraw()}})
  window.addEventListener('online',()=>{net.wake();net.next=0;net.tick()})
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();save();toast('画面暂时中断，已保存进度')})
