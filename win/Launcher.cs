@@ -4,11 +4,11 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("孢绒绒 · 风铃谷 3.6.2 · 邻里花园")]
-[assembly: AssemblyProduct("风铃谷 3.6.2 · 邻里花园")]
+[assembly: AssemblyTitle("孢绒绒 · 风铃谷 3.6.3 · 邻里花园")]
+[assembly: AssemblyProduct("风铃谷 3.6.3 · 邻里花园")]
 [assembly: AssemblyDescription("每用户安装与桌面启动器")]
-[assembly: AssemblyVersion("3.6.2.0")]
-[assembly: AssemblyFileVersion("3.6.2.0")]
+[assembly: AssemblyVersion("3.6.3.0")]
+[assembly: AssemblyFileVersion("3.6.3.0")]
 
 internal static class ValleyTrial
 {
@@ -57,12 +57,12 @@ internal static class ValleyTrial
         return target;
     }
 
-    internal static ProcessStartInfo LaunchInfo(string folder)
+    internal static ProcessStartInfo LaunchInfo(string folder,string lan="")
     {
         string edge = EdgePath();
         string file = Prepare(folder);
         string profile = Path.Combine(folder, "Browser");
-        string options = "--user-data-dir=\"" + profile + "\" --app=\"" + new Uri(file).AbsoluteUri + "#desktop" +
+        string options = "--user-data-dir=\"" + profile + "\" --app=\"" + new Uri(file).AbsoluteUri + "#desktop" + lan +
             "\" --no-first-run --no-default-browser-check --start-maximized";
         return new ProcessStartInfo(edge, options) {
             UseShellExecute = false, WorkingDirectory = folder, WindowStyle = ProcessWindowStyle.Normal

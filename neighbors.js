@@ -23,7 +23,7 @@ function friendRow(p,relation){
  const id=p.id
  const actions=relation==='friends'?tool('visit:'+id,'去访问','gold')+(!p.wechat?tool('askRemove:'+id,'解除','mild'):''):
  relation==='sent'?tool('cancel:'+id,'撤回','mild'):relation==='received'?tool('accept:'+id,'同意')+tool('decline:'+id,'婉拒','mild'):tool('request:'+id,'申请好友')
- return `<div class="nb-person">${img(image(p.avatar))}<div class="spread"><b>${esc(p.name)}</b>${p.online?'<em>在线</em>':''}<small>Lv.${p.lv}　ID ${id}</small></div>${actions}</div>`
+ return `<div class="nb-person">${img(image(p.avatar))}<div class="spread"><b>${esc(p.name)}</b>${relation==='sent'?'<em>等待同意</em>':p.online?'<em>在线</em>':''}<small>Lv.${p.lv}　ID ${id}</small></div>${actions}</div>`
 }
 function journal(n){
  const from=n.notePage*6,rows=n.notes.slice(from,from+6)
@@ -36,14 +36,29 @@ function pages(page,total,action){
  const count=Math.ceil(total/6)
  return count>1?line(tool(action+':'+(page-1),'上一页','mild',page<=0),`<b>${page+1} / ${count}</b>`,tool(action+':'+(page+1),'下一页','mild',page>=count-1)):''
 }
+function nearby(n){
+ const l=n.lan
+ if(!l.available)return card('<h3>局域网发现</h3>'+note('请在两台电脑上用 3.6.3 或更高版本的 Windows 启动器进入游戏。单文件网页版可通过好友 ID 添加。'))
+ const msg={bridge:'请保持启动器运行并允许本地网络访问，然后重新进入游戏。',network:'请连接家庭 Wi-Fi 或有线局域网。',socket:'未能加入局域网，请检查网络和防火墙权限。'}[l.error]
+ const rows=l.ids.slice(l.page*6,l.page*6+6).map(id=>{
+  const c=l.cards.get(id)
+  if(c)return friendRow({...c.found,online:true},c.relation)
+  return '<div class="nb-person">'+img('hud1')+'<div class="spread"><b>农场 '+id+'</b><small>'+(c===null?'名片暂不可用':'等待云端核对…')+'</small></div></div>'
+ }).join('')
+ const top=line('<b class="spread">'+(l.on?'发现 '+l.ids.length+' 座农场':'局域网发现')+'</b>',l.on?tool('nearRefresh','刷新','mild'):'',tool('discover',l.on?'关闭发现':n.ready?'开启发现':'重新连接',l.on?'mild':'gold'))
+ return '<div class="col">'+card(top+note('仅在可信网络开启。本次游戏会向各局域网广播你的农场 ID，同网玩家可查看名片并申请好友。关闭或退出游戏后停止。'))+
+  (!l.on?empty('请和朋友连入同一网络，双方都开启发现','hud1'):msg?note(msg):rows?rows+pages(l.page,l.ids.length,'nearPage'):empty('正在寻找同网玩家，请确认双方都已开启发现','hud1'))+
+  note('添加前请核对 ID。访客网络或路由器隔离可能阻止发现，可在「好友」中搜索 ID。')+'</div>'
+}
 function roster(s,n,door){
  const tab=n.tab
  const tabs=[['friends','好友'],['received','申请'+(n.requests?' '+n.requests:'')],['sent','已发出'],['notes','访客记录'+(n.unread?' · '+n.unread:'')]]
+ const near=n.lan?.open
  const description=tab==='received'?'没有待处理的申请':tab==='sent'?'没有发出的申请':'搜索农场 ID，邀请第一位好友吧'
  const list=n.found?friendRow(n.found,n.relation):n.rows.map(p=>friendRow(p,tab)).join('')||empty(n.ready?description:n.busy?'正在连接农场…':'离线中，点击重新连接')
  return wrap(door?'访问农场':'我的好友',door?'hud2':'hud1',`<div class="col">${idCard(s,n)}
- <div class="tabs nb-tabs">${tabs.map(([k,t])=>btn('net:list:'+k,t,'tab '+(!n.found&&tab===k?'current':''))).join('')}</div>
- ${tab==='notes'?journal(n):`${line(entry('searchID',n.query,'输入 9 位农场 ID',9),tool('find','搜索'),tool('list:'+tab,'刷新','mild'))}${list}${n.found?'':pages(n.listPage,n.total,'page')}${note('互为好友后可种菜、浇水、收获和铲除。访客种菜自己付费，成熟后谁先收就归谁。')}`}</div>`)
+ <div class="tabs nb-tabs">${tabs.map(([k,t])=>btn('net:list:'+k,t,'tab '+(!near&&!n.found&&tab===k?'current':''))).join('')}${btn('net:near','局域网','tab '+(near?'current':''))}</div>
+ ${near?nearby(n):tab==='notes'?journal(n):`${line(entry('searchID',n.query,'输入 9 位农场 ID',9),tool('find','搜索'),tool('list:'+tab,'刷新','mild'))}${list}${n.found?'':pages(n.listPage,n.total,'page')}${note('互为好友后可种菜、浇水、收获和铲除。访客种菜自己付费，成熟后谁先收就归谁。')}`}</div>`)
 }
 export function socialPanel(type,s,n,info){
  const pal=portrait(s)

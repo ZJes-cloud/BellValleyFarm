@@ -1,5 +1,6 @@
 import {reclaim,movePlot,fieldOrder,uproot,rename,chooseAvatar,exchangeStars,validFarmID} from './logic.js'
 import {connect} from './link.js'
+import {localPlayers} from './lan.js'
 import {observe,record,preference,setPreference,activityNote,packet} from './activity.js'
 import {socialPanel,awayHud} from './neighbors.js'
 import {PAGE_SIZE} from './logic.js'
@@ -87,6 +88,7 @@ const net=connect({
  }
 })
 const position=i=>fieldOrder(game)[i%PAGE_SIZE]
+net.lan=localPlayers(net,()=>game,()=>page==='neighbors'||page==='door',()=>show(page,arg,true))
 const visible=()=>net.garden?.tiles||pageTiles(game)
 const order=()=>net.garden?.order||fieldOrder(game)
 const plotNumber=j=>(net.garden?.page??game.page)*PAGE_SIZE+j
@@ -137,6 +139,19 @@ function saveFile(raw,name){
  a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 function networkAction(key,id){
+ const lan=net.lan
+ if(key==='near'){
+  lan.open=true;lan.page=0;net.found=null
+  if(lan.on)lan.reload()
+  return show(page)
+ }
+ if(key==='discover'){
+  if(!lan.on&&!net.ready)return net.request()
+  lan.toggle(!lan.on);return show(page)
+ }
+ if(key==='nearRefresh'){net.found=null;lan.reload();return show(page)}
+ if(key==='nearPage'){lan.page=+id;return show(page)}
+ if(key==='list')lan.open=false
  const g=net.garden
  switch(key){
  case 'return':net.garden=null;mode='';dismiss();redraw();net.next=0;return
@@ -421,6 +436,7 @@ function dispatch(cmd){
  if(choosing||net.locked||page==='naming'&&cmd!=='net:title')return
  if(a==='net')return networkAction(k,j)
  if(a==='door'||a==='neighbors'){
+  net.lan.open=false
   net.tab=a==='neighbors'&&net.requests?'received':'friends';net.found=null;net.rows=[];show(a)
   return net.request('list',{tab:net.tab})
  }

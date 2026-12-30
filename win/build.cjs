@@ -40,7 +40,7 @@ async function build() {
   await makeIcon();
   const args=['/nologo','/target:winexe','/platform:anycpu','/codepage:65001','/optimize+',
     '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:Microsoft.CSharp.dll','/resource:release-public.xml,public.xml','/resource:logo.png,logo.png','/win32icon:farm.ico','/resource:'+html+',game.html',
-    '/out:'+exe,'Launcher.cs','Install.cs','Updater.cs','Desktop.cs'];
+    '/out:'+exe,'Launcher.cs','Install.cs','Updater.cs','Desktop.cs','Lan.cs'];
   const res=spawnSync(csc,args,{cwd:here,windowsHide:true,stdio:'inherit'});
   if(res.error) throw res.error;
   if(res.status!==0)throw new Error('C# build failed: '+res.status);

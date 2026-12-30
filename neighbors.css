@@ -33,7 +33,8 @@
 .nb-welcome .act{font-size:1em;min-width:9em}
 .nb-modal .hint{line-height:1.65}
 .nb-modal .paper{display:grid;gap:.65em}
-.nb-tabs .tab{white-space:nowrap}
+.nb-tabs{flex-wrap:wrap}
+.nb-tabs .tab{white-space:nowrap;font-size:.91em}
 .nb-modal input{width:auto;flex:1;min-width:0;max-width:100%;background:#fffefa;padding:.6em .85em;border:2px solid #dcad70;border-radius:1.1em;color:#62371b;user-select:text}
 .nb-modal input:focus{outline:2px solid #8cab43;outline-offset:1px}
 .nb-welcome input{text-align:center}

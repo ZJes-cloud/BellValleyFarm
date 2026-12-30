@@ -59,10 +59,13 @@ internal sealed class Launcher : Form {
     void OpenPanel(){
         Show();WindowState=FormWindowState.Normal;Activate();
     }
+    FarmLan lan;
+    protected override void OnFormClosed(FormClosedEventArgs e){if(lan!=null)lan.Dispose();base.OnFormClosed(e);}
     void Play(){
         try{
             if(ready || Install.Live>Updater.Current){Process.Start(Install.Destination(Install.Live),"--play");Close();return;}
-            using(var process=Process.Start(ValleyTrial.LaunchInfo(Install.Data))){
+            if(lan==null)try{lan=new FarmLan();}catch{}
+            using(var process=Process.Start(ValleyTrial.LaunchInfo(Install.Data,lan==null?"":lan.Fragment))){
                 if(process==null)throw new IOException("未能启动游戏。");
             }
             WindowState=FormWindowState.Minimized;

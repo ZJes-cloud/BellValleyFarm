@@ -72,6 +72,12 @@ export function connect(host,send=call){
   return false
  }
  const ids=()=>({id:state().farmID,rev:state().syncRev,linked:!!state().linkedFarm})
+ n.lookup=async who=>{
+  const mine=ids()
+  if(!validFarmID(who)||who===mine.id)return
+  const r=await send({...mine,op:'find',who})
+  if(r.ok&&r.found?.id===who&&state().farmID===mine.id)return {found:r.found,relation:r.relation}
+ }
  async function sync(){
   const s=state(),at=n.stamp,req={...ids(),op:'sync'}
   if(!s.syncRev||s.syncDirty){
@@ -130,6 +136,10 @@ export function connect(host,send=call){
    if(op==='pairLook')n.owner=r.owner
    if(op==='pairRevoke')n.code=''
    if(r.found){n.found=r.found;n.relation=r.relation}
+   if(n.lan?.open&&data.who){
+    if(r.found)n.lan.cards.set(data.who,{found:r.found,relation:r.relation})
+    else n.lan.cards.delete(data.who)
+   }
    if(['accept','decline','cancel','remove'].includes(op)){
     n.found=null;n.pending=['list',{tab:op==='accept'?'friends':n.tab}]
    }
