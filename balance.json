@@ -2,17 +2,17 @@
   "rolls": {
     "rolls": 300000,
     "normalPercent": 4.993214015898591,
-    "hiddenPercent": 0.9751091440300054,
-    "allHidden": 2931,
+    "hiddenPercent": 0.9754434289611092,
+    "allHidden": 2932,
     "baseTrials": 299146,
-    "baseHits": 17854,
-    "basePercent": 5.968323159928596,
-    "totalHits": 18064,
-    "overallPercent": 6.021333333333334,
+    "baseHits": 17855,
+    "basePercent": 5.9686574448597005,
+    "totalHits": 18065,
+    "overallPercent": 6.0216666666666665,
     "maxGap": 85,
     "forced": 5073,
-    "dup": 18042,
-    "mat": 478069
+    "dup": 18043,
+    "mat": 478055
   },
   "scenarios": [
     {
@@ -239,62 +239,62 @@
       {
         "hours": 2,
         "n": 11,
-        "cash": 546,
+        "cash": 553,
         "lv": 4,
         "roster": 2,
         "best": 1,
         "upgrades": 0,
-        "draws": 21
+        "draws": 22
       },
       {
         "hours": 12,
         "n": 19,
-        "cash": 716,
+        "cash": 734,
         "lv": 10,
         "roster": 5,
         "best": 4,
         "upgrades": 5,
-        "draws": 50
+        "draws": 51
       },
       {
         "hours": 24,
         "n": 28,
-        "cash": 962,
+        "cash": 981,
         "lv": 14,
-        "roster": 7,
+        "roster": 6,
         "best": 5,
         "upgrades": 11,
-        "draws": 80
+        "draws": 81
       },
       {
         "hours": 48,
         "n": 45,
-        "cash": 1543,
+        "cash": 1575,
         "lv": 21,
-        "roster": 12,
+        "roster": 10,
         "best": 5,
         "upgrades": 23,
-        "draws": 139
+        "draws": 140
       },
       {
         "hours": 96,
-        "n": 77,
-        "cash": 3629,
+        "n": 78,
+        "cash": 2669,
         "lv": 33,
-        "roster": 14,
+        "roster": 13,
         "best": 5,
         "upgrades": 47,
-        "draws": 253
+        "draws": 254
       },
       {
         "hours": 180,
         "n": 130,
-        "cash": 5711,
+        "cash": 5788,
         "lv": 50,
-        "roster": 23,
+        "roster": 19,
         "best": 5,
         "upgrades": 89,
-        "draws": 446
+        "draws": 447
       }
     ],
     "missedPlantings": 0,

@@ -42,7 +42,7 @@ const KEY='bellvalley.farm.harvest.3'
   assert.match(await page.locator('.tagName').innerText(),/甜心爱神/)
   await screenshot('arrival')
   await page.locator('[data-pick="22"]').click()
-  await page.locator('.goFarm').click()
+  await page.locator('.goFarm').click();await page.locator('[data-a="net:title"]').click()
   assert.equal((await state()).active,'confession')
   await click('meet:confession')
   for(const a of ['Walk','Joy','Idle'])await page.locator('[data-motion="'+a+'"]').click()

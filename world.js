@@ -3,7 +3,7 @@ import {waterfront} from './harbor.js'
 import {T,group,put,ball,cyl,box,rod,rock,flower,leaf,bake,cos,sin,pi,tor,decor,soil,plant} from './models.js'
 import {landscape,spots} from './land.js'
 import {makePet} from './piro.js'
-export const coord=index=>{const i=[5,6,1,2,9,10,4,7,0,3,8,11][index]??index;return [i<12?(i%4-1.5)*2.55:i<15?6.375:-6.375,0,1+((i<12?Math.floor(i/4):i%3)-1)*2.55]}
+export const coord=i=>[(i%3-1)*2.95,0,1+(Math.floor(i/3)-1)*2.55]
 const XZ=[[8.74,4.84],[-3.34,-5.4],[3.06,-5.46],[-7.4,7.3],[7.73,7.3],[-8.74,-1.8],[8.28,-2.39],[-2.29,8.24]]
 const clamp=x=>Math.min(1,Math.max(0,x))
 export function makeWorld(canvas,arch,fx,ready){
@@ -48,14 +48,14 @@ export function makeWorld(canvas,arch,fx,ready){
  function contact(g,x,z,w,l,y=.016){let o=put(g,new T.Mesh(plane,shad),x,y,z);o.rotation.x=-pi/2;o.scale.set(w,l,1);return o}
  for(let p of Object.values(spots))contact(scene,p[0],p[1],6.62,4.38)
  const dirt=[soil(),soil(true)],greens={},lands=[],furniture=[],props={},sparkles=[]
- for(let i=0;i<18;i++){
+ for(let i=0;i<9;i++){
  let [x,_,z]=coord(i),g=group(scene,x,0,z)
- contact(g,0,.013,3.68,3.78)
+ g.scale.x=1.15;contact(g,0,.013,3.68,3.78)
  let o=dirt[0].clone();g.add(o)
  let shade=contact(g,0,0,2.8,2.76,.341)
  lands.push({g,o,shade,kind:null,obj:null,pop:0})
  }
- const hover=box(scene,new T.MeshBasicMaterial({color:0xfffbb8,transparent:true,opacity:.28,depthWrite:false}),0,.352,0,2.44,.01,2.41)
+ const hover=box(scene,new T.MeshBasicMaterial({color:0xfffbb8,transparent:true,opacity:.28,depthWrite:false}),0,.352,0,2.8,.01,2.41)
  hover.visible=false
  function highlight(i){hover.visible=i>=0;if(i>=0){let [x,y,z]=coord(i);hover.position.set(x,.355,z)}}
  let dim=0,weather='sun',graph=true
@@ -64,7 +64,7 @@ export function makeWorld(canvas,arch,fx,ready){
  function sync({tiles,decos,night,sky,quality,season,walkers=[],walkSeed=0,town=[0,0,0],route=0}){
  let update=harbor.sync(town,route)
  if(graph!==quality){graph=quality;renderer.shadowMap.enabled=quality;update=true;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
- for(let i=0;i<18;i++){
+ for(let i=0;i<9;i++){
  let l=lands[i],tile=tiles[i]
  if(l.g.visible!==!!tile)update=true
  l.g.visible=!!tile;if(!tile)continue
@@ -75,24 +75,13 @@ export function makeWorld(canvas,arch,fx,ready){
  l.kind=key;update=true;if(l.obj)l.g.remove(l.obj);l.obj=null;l.shade.visible=!!key
  if(key){let t=greens[key]??=plant(id,stage);l.obj=put(l.g,t.clone(),0,.34,0);l.pop=performance.now()}
  }
- // Give the walking paths back to new plots as the page fills up.
- const n=tiles.length,narrow=n>15&&W/scale<18.9
+ // The full grid stays clear even when only one plot has been reclaimed.
+ const n=tiles.length,narrow=W/scale<18.9
  const paths=[
-   n<=15?[[-6,1.8],[-6.2,-.45],[-5.9,2.93],[-6.39,1.55]]:[[-8.27,1.61],[-8.31,-.45],[-8.22,2.55]],
-   n<=12?[[5.99,2.44],[6.15,-.52],[6.25,1.6],[6.03,3.1]]:[[3.17,-3.6],[1.66,-3.68],[4.55,-3.62]],
-   n<=12?[[.1,-3.69],[2.92,-3.78],[-2.8,-3.63]]:[[-3.1,-3.69],[-4.55,-3.78],[-1.45,-3.63]]
+   [[-6.12,2.95],[-6.34,2.18],[-5.94,3.88],[-6.66,3.12]],
+   [[5.99,2.44],[6.15,-.52],[6.25,1.6],[6.03,3.1]],
+   [[.1,-3.69],[2.92,-3.78],[-2.8,-3.63]]
  ]
- if(narrow){
-  paths[0]=[[0,-3.71],[-1.1,-3.77],[1.1,-3.69]]
-  paths[1]=[[3.71,-3.62],[2.95,-3.75],[4.79,-3.66]]
-  paths[2]=[[-3.71,-3.66],[-4.79,-3.78],[-2.95,-3.63]]
- }
- if(n<=8){
-  paths[0]=[[-5.86,2.31],[-3.86,1.6],[-4.6,-.9],[-6.04,.6],[-5.15,2.97]]
-  paths[1]=[[5.74,2.78],[4.2,.99],[5.16,-1.23],[6.57,1.43],[4.54,2.61]]
-  if(n>6)paths[0]=[[-5.99,1.56],[-6,-1.06],[-6.17,2.8]]
-  if(n>7)paths[1]=[[6,2.5],[6.11,-.63],[6.05,1.67]]
- }
  for(let k=friends.length-1;k>=0;k--){
   const prev=friends[k]
   if(prev.id===walkers[k]?.id&&prev.n===n&&prev.narrow===narrow&&prev.seed===walkSeed)continue

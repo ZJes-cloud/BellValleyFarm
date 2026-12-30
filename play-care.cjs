@@ -23,7 +23,7 @@ const KEY='bellvalley.farm.harvest.3'
  const shot=async name=>{await p.waitForTimeout(410);await p.screenshot({path:'care-'+name+'.png'})}
  const reload=async()=>{await p.reload();await p.waitForSelector('body.on');await p.waitForTimeout(850)}
  await p.goto(pathToFileURL(path.resolve(process.argv[2]||'game.html')).href)
- await p.waitForSelector('.goFarm');await shot('start');await p.locator('.goFarm').click()
+ await p.waitForSelector('.goFarm');await shot('start');await p.locator('.goFarm').click();await p.locator('[data-a="net:title"]').click()
  assert.equal(await p.locator('.walker').count(),1)
  await click('meet:mugi');await shot('intro')
  for(const key of ['Walk','Joy','Idle']){
@@ -113,7 +113,7 @@ const KEY='bellvalley.farm.harvest.3'
    return {count:all.length,blocked}
   })
   console.log('Full page',width,grid)
-  assert.equal(grid.count,21)
+  assert.equal(grid.count,12)
   assert.deepEqual(grid.blocked,[])
  }
  assert.deepEqual(errors,[])

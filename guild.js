@@ -1,3 +1,4 @@
+import {PAGE_SIZE} from './logic.js'
 import {work,team,perk,theme,effects,support} from './crew.js'
 import {forecast,seasons} from './logic.js'
 import {items,recipes,crops,pals,meals} from './catalog.js'
@@ -202,7 +203,7 @@ function seeds(s,info){
  const last=s.soil[info.slot],d=calendar(s)
  return `<div class="gcol">${line(`<small>${last!=null?'上茬是'+items[last].name+'。':'按本页空田估算。'}${seasons[d.season]}季 · 轮作 +12 点，浇水锁定当日收成系数</small>`+mini('market','看行情'))}
  <div class="grid four vseeds">${crops.map(c=>{
- const sample=info.slot??s.fields.findIndex((x,i)=>i>=s.page*18&&i<(s.page+1)*18&&!x)
+ const sample=info.slot??s.fields.findIndex((x,i)=>i>=s.page*PAGE_SIZE&&i<(s.page+1)*PAGE_SIZE&&!x)
  const {qty,profit,climate}=forecast(s,{id:c.id,rotate:s.soil[sample]!=null&&s.soil[sample]!==c.id},s.tiers[sample])
  const v=price(s,c.id),f=cost(s,c.id),due=time(s,c.id),tag=climate.local?'当季 +'+climate.percent+'%':'反季 '+climate.percent+'%'
  return `<div class="tilecard ${s.lv<c.level?'lock':''}">${img(c.img)}${tag?'<span class="badge '+(climate.local?'season-in':'season-out')+'">'+tag+'</span>':''}<h3>${c.name}</h3><b class="duration">${seasons[c.season]}${seasons[c.secondSeason]||""}种 · ${fmt(due)}</b>

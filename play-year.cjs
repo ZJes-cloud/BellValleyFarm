@@ -19,7 +19,7 @@ const KEY='bellvalley.farm.harvest.3'
   assert(sizes[0]+1>=sizes[1],sizes)
  }
  await p.goto(pathToFileURL(path.resolve(process.argv[2]||'game.html')).href)
- await p.waitForSelector('.goFarm');await p.locator('.goFarm').click()
+ await p.waitForSelector('.goFarm');await p.locator('.goFarm').click();await p.locator('[data-a="net:title"]').click()
  await p.addInitScript(key=>{
   window.simTime=Math.max(Date.now(),+sessionStorage.testNow||0)
   Date.now=()=>simTime

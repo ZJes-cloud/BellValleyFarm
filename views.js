@@ -1,3 +1,4 @@
+import {portrait,PAGE_SIZE} from './logic.js'
 import {powerState,powerChoices} from './powers.js'
 import {describe} from './talents.js'
 import {dateOf,cropClimate,festivals,inSeason} from './climate.js'
@@ -59,7 +60,7 @@ const resource=(s,ns)=>Object.entries(ns).map(([k,n])=>`<span class="req ${(s.ba
 function skillText(s,p){return theme(p)[0]+' · '+effects[theme(p)[1]][0]}
 
 const pager=(s,detail=false)=>{
- const last=Math.ceil(s.fields.length/18),a=detail?'turn':'field'
+ const last=Math.ceil(s.fields.length/PAGE_SIZE),a=detail?'turn':'field'
  return `<div class="turnbar">${btn(a+':'+(s.page-1),'‹','',!s.page,'上一页')}${btn(detail?'close':'estate',`农田 ${s.page+1} / ${last}${detail?' · 回田间':'　＋'}`)}${btn(a+':'+(s.page+1),'›','',s.page+1>=last,'下一页')}</div>`
 }
 function farmHUD(s){
@@ -69,7 +70,7 @@ function farmHUD(s){
 function whole(s,info){
  const id=info.wholeSeed||0,c=crops[id],{unit,empty,num,free,total}=plantingPlan(s,id)
  const ready=s.fields.filter(t=>stage(t)===2).length,dry=s.fields.filter(t=>t&&!t.wet).length
- return `<div class="gcol"><div class="between">${act('estate','返回田庄','tiny mild')}<b>${Math.ceil(s.fields.length/18)} 页 · ${s.fields.length} 块田</b></div>
+ return `<div class="gcol"><div class="between">${act('estate','返回田庄','tiny mild')}<b>${Math.ceil(s.fields.length/PAGE_SIZE)} 页 · ${s.fields.length} 块田</b></div>
  <div class="paper gcol"><h3>一、收获所有成熟田</h3>
  <div class="row flow">${act('bulk:store','入库 '+ready+' 块','',!ready)}${act('bulk:cash','直供结款 '+ready+' 块','gold',!ready)}</div><small>这次选择只用于本次全场收成。直供的作物不进仓库。</small></div>
  <div class="paper gcol"><h3>二、所有空田播种</h3>
@@ -81,16 +82,16 @@ function whole(s,info){
 }
 function estate(s,info){
  const seed=info.planSeed??info.wholeSeed??info.seed??0,budget=expansionPlan(s,seed)
- const tiles=pageTiles(s),start=s.page*18,b=baskets(s)
+ const tiles=pageTiles(s),start=s.page*PAGE_SIZE,b=baskets(s)
  return `<div class="gcol">
  <div class="between flow">${pager(s,true)}${act('expand','开垦第 '+(s.fields.length+1)+' 块　'+money(landPrice(s)),'gold',s.coin<landPrice(s))}</div>
  ${budget.after>=0?`<small class="${budget.short?'loss':'good'}">开垦后余 ${budget.after} 金 · 全场种一轮${crops[seed].name}需 ${budget.reserve} 金${budget.short?'，还差 '+budget.short+' 金':''}</small>`:''}
  <div class="gmetrics">${[['本页成熟',tiles.filter(t=>stage(t)===2).length+' / '+tiles.length],['全场成熟',s.fields.filter(t=>stage(t)===2).length+' / '+s.fields.length],['下块开垦价',landPrice(s)+' 金']].map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
- ${s.fields.length>36?`<div class="row">跳至第 <input id="jump" type="number" min="1" max="${Math.ceil(s.fields.length/18)}" value="${s.page+1}"> 页 ${act('jump','前往','tiny mild')}</div>`:''}
+ ${s.fields.length>PAGE_SIZE*2?`<div class="row">跳至第 <input id="jump" type="number" min="1" max="${Math.ceil(s.fields.length/PAGE_SIZE)}" value="${s.page+1}"> 页 ${act('jump','前往','tiny mild')}</div>`:''}
  <div class="paper between flow"><div><b>${s.coop?'合作社直供':'仓库自营'}</b><p class="hint">${s.coop?'全场收获直接结款，返还种费并按产量分红。':'全场收获入库，可加工、交单、摆摊或择机出售。'}</p></div>${act('consign',s.coop?'切回入库':'改为直供','tiny gold')}</div>
  <small class="good">丰收礼　${b.stars?`本日已收 ${b.current}/${b.need} 块 · 达标自动领 ${b.stars} 心星`:"今日 5 心星已领完"} · ${rem(s.anchor+DAY-s.elapsed)} 后重置</small>
- <small>每页 18 块，开垦逐块涨价。每升一级，均产 +0.105 份，直供基础利润 +12.5%，本茬生效。总面积越大，单块净利越薄。</small>
- ${s.fields.length>18?act('whole','全场管理 · 跨页播种、浇水、收获','full gold'):''}
+ <small>每页 9 块，开垦逐块涨价。每升一级，均产 +0.105 份，直供基础利润 +12.5%，本茬生效。总面积越大，单块净利越薄。</small>
+ ${s.fields.length>PAGE_SIZE?act('whole','全场管理 · 跨页播种、浇水、收获','full gold'):''}
  <div class="farmlist">${tiles.map((a,j)=>{
   const i=start+j,t=s.tiers[i],v=upgradePrice(s,i),fc=a&&forecast(s,a,t)
   return `<div class="paper">${img(a?crops[a.id].img:'foods13')}<b>#${i+1}　Lv.${t}</b><small>${!a?'待播种':!a.wet?'待浇水':stage(a)===2?'可收获':rem(a.end)}</small>
@@ -218,18 +219,18 @@ function growth(s,p,info){
 export {crewStrip}
 const setName=p=>series.find(x=>x.id===p.set)?.name||'风铃谷的居民'
 const qdata=s=>{let q=mission(s),amount=stat(s,q[2]),start=s.quest>=missions.length?s.goal:0,done=amount>=q[3];return {q,amount,done,ratio:(amount-start)/(q[3]-start),label:`${Math.min(q[3],amount)-start}/${q[3]-start}`}}
-function hudHtml(s,mode,id,clean,zoom){
+function hudHtml(s,mode,id,clean,zoom,network={}){
  if(clean)return `<div class="utility right">${round('clean','eye','恢复界面')}</div>`
- let p=pet(s),d=calendar(s),{q,done,label,ratio}=qdata(s),canShip=s.delivered<quota(s)?s.orders.filter(o=>enough(s,o.needs)).length:0
+ let p=portrait(s),d=calendar(s),{q,done,label,ratio}=qdata(s),canShip=s.delivered<quota(s)?s.orders.filter(o=>enough(s,o.needs)).length:0
  let empty=pageTiles(s).filter(t=>!t).length,ripe=pageTiles(s).filter(t=>stage(t)===2).length,toWater=pageTiles(s).filter(t=>t&&!t.wet&&stage(t)!==2).length
  let info=mode==='seed'?`${itm(id)}${crops[id].name} ${money(cost(s,id))}${act('all','本页播种 '+empty,'',!empty)}`:mode==='water'?`可浇水 ${toWater} 块${act('all','本页浇水','',!toWater)}`:mode==='harvest'?`已成熟 ${ripe} 块${act('consign',s.coop?'直供':'入库','tiny mild')}${act('all','本页收获','',!ripe)}`:''
- return `${farmHUD(s)}${btn('home',`<div class="face">${img(p.img)}<b>Lv. ${s.lv}</b></div><div><div class="farmname">${esc(s.name)}</div>${bar(s.xp/need(s))}</div>`,'profile',false,'农场档案')}
+ return `${farmHUD(s)}${btn('mycard',`<div class="face">${img(p.img)}<b>Lv. ${s.lv}</b></div><div><div class="farmname">${esc(s.name)}</div>${bar(s.xp/need(s))}</div>`,'profile',false,'农场档案')}
  <div class="cap">${btn('calendar',`${svg(d.night?'moon':d.sky)}<div><b>${seasons[d.season]} ${d.month}/${d.day}</b><small id="clock">${d.hour}</small></div>`,'weather',false,'四季日历')}
  ${btn('market',`${img(8)}${s.coin>=10000?(s.coin/10000).toFixed(1)+'万':s.coin.toLocaleString('zh-CN')}<span>+</span>`,'wallet',false,'金币 · 去集市出售')}
- ${btn('orders',`${img(9)}${s.star}<span>+</span>`,'wallet',false,'心星 · 做心愿单获取')}${round('settings','gear','设置与存档')}</div>
+ ${btn('stars',`${img(9)}${s.star}<span>+</span>`,'wallet',false,'用金币兑换心星')}${round('settings','gear','设置与存档')}</div>
  ${btn('quest',`${img(done?6:5)}<div><strong>${q[0]}</strong><small>${done?'<span>领取奖励</span>':q[1]}　<span>${label}</span></small>${bar(ratio)}</div>${svg('right')}`,'quest '+(done?'claim':''))}
- <div class="economy">${btn('guild',img(7)+'<b>经营厅</b>'+dot(rewardReady(s)),'sticker')}${btn('sail',img('extra15')+'<b>远航</b>'+dot(shipReady(s)),'sticker')}${btn('town',img('extra12')+'<b>共建</b>','sticker')}</div>
- <div class="rail">${[['orders',5,'心愿单',canShip],['box',6,'盲盒',series.some(x=>s.star>=x.price)],['pals','piro7','图鉴',false]].map(([a,ic,l,n])=>btn(a,img(ic)+`<b>${l}</b>`+dot(n,typeof n==='number'?n:''),'sticker')).join('')}</div>
+ <div class="economy">${btn('guild',img(7)+'<b>经营厅</b>'+dot(rewardReady(s)),'sticker')}${btn('sail',img('extra15')+'<b>远航</b>'+dot(shipReady(s)),'sticker')}${btn('town',img('extra12')+'<b>共建</b>','sticker')}${btn('neighbors',img('hud1')+'<b>好友</b>'+dot(network.requests||network.unread),'sticker')}</div>
+ <div class="rail">${[['orders',5,'心愿单',canShip],['box',6,'盲盒',series.some(x=>s.star>=x.price)],['pals','piro7','图鉴',false],['door','hud2','访问',false]].map(([a,ic,l,n])=>btn(a,img(ic)+`<b>${l}</b>`+dot(n,typeof n==='number'?n:''),'sticker')).join('')}</div>
  <div class="utility">${round('help','help','玩法手册')}${round('zoom',zoom===1?'zoom':'out','切换视野')}</div>
  <div class="utility right">${round('clean','eye','隐藏界面拍照')}${round('fullscreen','expand','全屏')}</div>
  ${info?`<div class="micro">${info}${btn('cancel',svg('close'),'')}</div>`:''}
@@ -323,7 +324,7 @@ function panel(s,type,arg,info){
  <p class="hint">现实 1 小时 = 游戏 1 天。每天早上 08:00 换日，全年 365 天，2 月有 28 天。3、6、9、12 月初换季。离线时日期照常推进，成熟作物会一直等你收获。</p></div>`)
  }
  case 'home':
- return wrap('草莓小屋',p.img,`<div class="col"><div class="banner" style="background-image:url(${art('meadow')})">${img(p.img)}<div><h2>${esc(s.name)}</h2><p>Lv. ${s.lv}　${s.xp} / ${need(s)} 经验</p></div></div>${bar(s.xp/need(s))}${card(`<div class="row"><input type="text" maxlength="7" id="rename" value="${esc(s.name)}">${act('rename','改名','tiny')}</div>`)}${card(`<div class="between"><span>收获 ${stat(s,'harvest')} 次</span><span>交付 ${stat(s,'order')} 单</span><span>发现 ${stat(s,'kinds')} / 12 种作物</span></div><p class="hint">同行伙伴 ${p.name} · ${skillText(s,p)}</p>`)}<div class="middle">${act('calendar','日历')}${act('quest','手记','gold')}${act('fish','去钓鱼','mild')}</div></div>`)
+ return wrap('草莓小屋',p.img,`<div class="col"><div class="banner" style="background-image:url(${art('meadow')})">${img(p.img)}<div><h2>${esc(s.name)}</h2><p>Lv. ${s.lv}　${s.xp} / ${need(s)} 经验</p></div></div>${bar(s.xp/need(s))}${card(`<div class="row"><input type="text" maxlength="12" id="rename" value="${esc(s.name)}">${act('rename','改名','tiny')}</div>`)}${card(`<div class="between"><span>收获 ${stat(s,'harvest')} 次</span><span>交付 ${stat(s,'order')} 单</span><span>发现 ${stat(s,'kinds')} / 12 种作物</span></div><p class="hint">同行伙伴 ${p.name} · ${skillText(s,p)}</p>`)}<div class="middle">${act('calendar','日历')}${act('quest','手记','gold')}${act('fish','去钓鱼','mild')}</div></div>`)
  case 'help':
  return wrap('农场手册',7,`<div class="col">${[
  ['第一天','初始 500 金、6 块田。先收三块熟田，再种一茬小麦凑够 3 份做面包，交一份心愿单。其余可在交易所分批卖掉或留给远航。点左侧经营厅查看当班任务和收支。'],
@@ -343,13 +344,13 @@ function panel(s,type,arg,info){
  ['操作与保存','数字 1–7 切换底栏，空格执行批量操作，Esc 退出工具或弹窗。进度自动存在当前浏览器，换设备、更新版本前请先到设置导出存档。']
  ].map(([k,v])=>card(`<h3>${k}</h3><p class="desc">${v}</p>`)).join('')}${act('close','回农场')}</div>`)
  case 'settings':
- return wrap('农场设置',12,`<div class="col"><div class="between flow"><strong>画面布局</strong><div class="layoutSwitch">${[['auto','随窗口'],['landscape','横屏'],['portrait','竖屏']].map(([k,l])=>act('screen:'+k,l,'tiny '+(window.valleyLayout===k?'gold':'mild'),window.valleyLayout===k)).join('')}</div></div><small>切换时自动保存，并重新进入农场。</small>${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">存档保存在当前浏览器。更换版本或设备前请先导出。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.4.0　爱意回响 · 非官方试玩版</p></div>`)
+ return wrap('农场设置',12,`<div class="col"><div class="between flow"><strong>画面布局</strong><div class="layoutSwitch">${[['auto','随窗口'],['landscape','横屏'],['portrait','竖屏']].map(([k,l])=>act('screen:'+k,l,'tiny '+(window.valleyLayout===k?'gold':'mild'),window.valleyLayout===k)).join('')}</div></div><small>切换时自动保存，并重新进入农场。</small>${[['music','背景音乐'],['sfx','操作音效'],['quality','实时阴影']].map(([a,l])=>`<div class="between">${l}${act('toggle:'+a,s.options[a]?'已开启':'已关闭',s.options[a]?'tiny':'tiny mild')}</div>`).join('')}<label class="row">音量 <input class="spread" id="vol" type="range" min="0" max="100" value="${s.options.volume*100}"></label>${card(`<div class="between">本地自动存档<span class="good">${info.save?'已保存':'暂时无法保存'}</span></div><p class="hint lead">本机保留进度。换设备请用头像里的「双端互通」。导入备份会新建 ID，无法迁移好友。</p>${row(act('export','导出存档')+act('import','导入存档','mild'))}`)}<div class="between">${act('help','玩法手册','mild')}${act('reset','重新开始','tiny mild')}</div>${location.hash==='#desktop'?act('wincheck','检查更新 · Windows 启动器','mild'):''}<p class="hint center">孢绒绒 · 风铃谷农场　3.6.1　邻里花园 · 非官方试玩版</p></div>`)
  case 'confirm':
- return wrap('确认更换存档',5,`<div class="col">${card(info.file?`将导入 ${esc(info.file.name)}，等级 ${info.file.lv}。当前农场进度会被覆盖。`:'重新开始将清空本机当前的农场进度与伙伴收藏。')}<div class="middle">${act('export','先导出','mild')}${act('settings','取消')}${act('replace','确认覆盖','pink')}</div></div>`)
+ return wrap('确认更换存档',5,`<div class="col">${card(info.file?`将导入 ${esc(info.file.name)}，等级 ${info.file.lv}。会建立独立农场和新 ID，旧好友关系不会迁入。`:'重新开始将更换本机 ID、进度与好友关系。请先导出，或在另一台设备配对保留进度。')}<div class="middle">${act('export','先导出','mild')}${act('settings','取消')}${act('replace','确认覆盖','pink')}</div></div>`)
  case 'fish':return wrap('风铃钓场',13,fisheryView(s,key,info),balance)
  }
  return ''
 }
 
-export {art,img,svg,esc,fmt,itm,item,btn,panel,hudHtml,qdata,left,rem}
+export {wrap,act,card,money,dot,art,img,svg,esc,fmt,itm,item,btn,panel,hudHtml,qdata,left,rem}
 

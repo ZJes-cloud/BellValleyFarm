@@ -1,5 +1,5 @@
 import {walkers,validWalk} from './walk.js'
-import {giftDate,giftsLeft,hungry} from './crew.js'
+import {giftDate,giftsLeft,hungry,hasten} from './crew.js'
 import {meals} from './catalog.js'
 import {levelXP,setup,settle,perk,team,work,hero,validCrew,support} from './crew.js'
 import {items,crops,recipes,pals,skills,series,missions} from './catalog.js'
@@ -9,13 +9,14 @@ export {price} from './exchange.js'
 export const KEY='bellvalley.farm.harvest.3'
 import {DAY,calendar,cropClimate,festivals} from './climate.js'
 export {DAY,calendar,weathers,seasons} from './climate.js'
+export const PAGE_SIZE=9
 const OLD_DAY=21600000
 const pick=list=>list[Math.floor(Math.random()*list.length)]
 const init=()=>({
- version:3,dayMs:DAY,name:'孢绒绒农场',coin:500,star:0,welcomed:false,thread:0,lv:1,xp:0,day:1,elapsed:0,saved:Date.now(),
- active:'mugi',owned:{mugi:1},bond:{},pool:{},bag:{},record:{},counts:{},orders:[],quest:0,up:[0,0,0,0],decor:[],slots:[],work:[],
+ version:3,dayMs:DAY,name:'孢绒绒农场',named:false,farmID:'',avatar:'',syncRev:0,syncDirty:false,coin:500,star:0,welcomed:false,thread:0,lv:1,xp:0,day:1,elapsed:0,saved:Date.now(),
+ active:'mugi',owned:{mugi:1},bond:{},pool:{},boxSeries:'',bag:{},record:{},counts:{},orders:[],quest:0,up:[0,0,0,0],decor:[],slots:[],work:[],
  fields:[1,2,null,3,0,null].map((id,i)=>id==null?null:{id,paid:crops[id].cost,rotate:false,start:i===3?0:Date.now()-3600000,end:i===3?0:Date.now()-1,wet:i!==3,waterDay:i===3?undefined:1,help:0}),
- page:0,tiers:Array(6).fill(1),carry:{},change:0,dust:0,heroes:{},teams:{},manualCrew:false,coop:false,
+ pageSize:PAGE_SIZE,page:0,fieldLayouts:{},tiers:Array(6).fill(1),carry:{},change:0,dust:0,heroes:{},teams:{},manualCrew:false,coop:false,
  anchor:Date.now(),purse:500,ledger:{income:0,outlay:0,rows:[]},delivered:0,town:[0,0,0],soil:Array(6).fill(null),ship:null,market:freshMarket(),lake:freshLake(),basis:{},
  walk:null,guests:{},options:{music:true,sfx:true,quality:true,volume:.5},holiday:{},roll:0,goal:0
 })
@@ -27,7 +28,7 @@ function checkSave(a){
  const safe=x=>num(x)
  const no=()=>{throw Error('存档数据不完整')}
  if(!obj(a)||![1,2,3].includes(a.version)||typeof a.name!=='string'||a.name.length>24||!num(a.lv,1,1000000)||!num(a.day,1)||(a.dayMs!==undefined&&a.dayMs!==DAY)||!num(a.elapsed,0,a.dayMs===DAY?DAY-1:OLD_DAY-1)||!num(a.quest,0,1e8)||!num(a.xp,0,1e9)||!['coin','star','thread','roll','goal'].every(k=>num(a[k])))no()
- if(!Array.isArray(a.fields)||(a.version===3?a.fields.length<6:![12,15,18].includes(a.fields.length))||!a.fields.every(v=>v===null||obj(v)&&num(v.id,0,crops.length-1)&&num(v.start,0,1e14)&&num(v.end,0,1e14)&&typeof v.wet==='boolean'))no()
+ if(!Array.isArray(a.fields)||(a.version===3?a.fields.length<4:![12,15,18].includes(a.fields.length))||!a.fields.every(v=>v===null||obj(v)&&num(v.id,0,crops.length-1)&&num(v.start,0,1e14)&&num(v.end,0,1e14)&&typeof v.wet==='boolean'))no()
  if(!dict(a.owned,safe)||!pals.some(p=>a.owned[p.id]>0)||!dict(a.record,safe)||!dict(a.counts,safe)||!dict(a.holiday,safe)||!dict(a.bag,safe)||!dict(a.bond,safe)||!dict(a.pool,v=>obj(v)&&num(v.dup)&&num(v.opened)&&num(v.miss)&&
  (v.guarantee===undefined||typeof v.guarantee==='boolean')&&(v.focus===undefined||typeof v.focus==='string')&&
  (v.rareGuarantee===undefined||typeof v.rareGuarantee==='boolean')))no()
@@ -38,8 +39,16 @@ function checkSave(a){
  if(!Array.isArray(a.up)||a.up.length!==4||!a.up.every(i=>num(i,0,3))||!Array.isArray(a.orders)||a.orders.length!==3||!a.orders.every(v=>obj(v)&&dict(v.needs,n=>num(n,1,100))&&Object.keys(v.needs).every(k=>items[k])&&num(v.who)&&num(v.coin)&&num(v.xp)&&num(v.star)))no()
  if(!Array.isArray(a.work)||a.work.length>4||!a.work.every(w=>num(w.id,12,31)&&!!items[w.id].needs&&num(w.start,0,1e14)&&num(w.end,0,1e14)))no()
  for(const arr of [a.decor,a.slots])if(!Array.isArray(arr)||arr.length>8||!arr.every(n=>n===null||num(n,0,7)))no()
+ if(a.fieldLayouts!==undefined){
+  if(!obj(a.fieldLayouts))no()
+  for(const [key,order] of Object.entries(a.fieldLayouts)){
+   if(String(+key)!==key||!num(+key,0,Math.ceil(a.fields.length/PAGE_SIZE)-1)||
+    !Array.isArray(order)||order.length!==PAGE_SIZE||!order.every(slot=>num(slot,0,PAGE_SIZE-1))||new Set(order).size!==PAGE_SIZE)no()
+  }
+ }
  if(a.version===3){
- if(!num(a.page,0,Math.ceil(a.fields.length/18)-1)||!Array.isArray(a.tiers)||a.tiers.length!==a.fields.length||!a.tiers.every(t=>num(t,1,5))||!num(a.dust)||typeof a.coop!=='boolean'||!dict(a.carry,n=>Number.isFinite(n)&&n>=0&&n<1)||!(a.change>=0&&a.change<1&&Number.isFinite(a.change))||!validCrew(a))no()
+ const size=a.pageSize===undefined?18:a.pageSize
+ if(![PAGE_SIZE,16,18].includes(size)||!num(a.page,0,Math.ceil(a.fields.length/size)-1)||!Array.isArray(a.tiers)||a.tiers.length!==a.fields.length||!a.tiers.every(t=>num(t,1,5))||!num(a.dust)||typeof a.coop!=='boolean'||!dict(a.carry,n=>Number.isFinite(n)&&n>=0&&n<1)||!(a.change>=0&&a.change<1&&Number.isFinite(a.change))||!validCrew(a))no()
  if(!a.fields.every(v=>!v||((v.greenhouse===undefined||v.greenhouse===true&&v.wet)&&(v.waterDay===undefined||v.wet&&num(v.waterDay,1,a.day))&&(v.help===undefined||num(v.help,0,18))&&(v.wet?v.end>=v.start:!v.start&&!v.end))))no()
  }
  if(a.version>=2){
@@ -59,7 +68,11 @@ export function load(raw){
  if(raw){
  let a=JSON.parse(raw)
  checkSave(a)
+ if(a.linkedFarm===true)s.linkedFarm=true
  for(const key of Object.keys(s))if(Object.hasOwn(a,key))s[key]=a[key]
+ // Keep the first plot of the previously viewed page visible after re-pagination.
+ if(a.version===3)s.page=Math.floor(a.page*(a.pageSize??18)/PAGE_SIZE)
+ s.pageSize=PAGE_SIZE
  if(a.version===1){
    s.version=2;s.anchor=Date.now();s.elapsed=0;s.purse=s.coin;s.market=freshMarket();s.basis={};s.lake=freshLake()
    s.town=[0,0,0];s.ship=null;s.soil=Array(18).fill(null);s.delivered=0;s.ledger={income:0,outlay:0,rows:[]}
@@ -90,6 +103,10 @@ export function load(raw){
  s.welcomed=a.welcomed!==false
  if(!pals.some(p=>p.id===s.active))s.active=pals.find(p=>s.owned[p.id]>0).id
  }
+ if(!validFarmID(s.farmID)){s.farmID=newFarmID();s.syncRev=0}
+ if(s.named!==true)s.named=false
+ if(!Number.isSafeInteger(s.syncRev)||s.syncRev<0)s.syncRev=0
+ if(!s.owned[s.avatar]||!pals.some(p=>p.id===s.avatar))s.avatar=''
  restoreLake(s);setup(s);advance(s)
  if(s.counts.cabin>2)throw Error('船舱数量无效')
  if(!s.orders.length)s.orders=[{who:7,needs:{0:2,1:2}},{who:2,needs:{2:3}},{who:12,needs:{12:1}}]
@@ -111,6 +128,25 @@ export function mission(s){
  if(n<0)return missions[s.quest]
  let template=missions[[12,5,6,0,7][n%5]],target=[6,4,10,24,4][n%5]
  return ['山谷委托 '+(n+1),['送出 6 份心愿单','取出 4 件成品','钓到 10 条鱼','收获 24 块田','送出 4 份礼物'][n%5],template[2],s.goal+target,120,7,template[6],'门前的风铃又响了，新一批委托送到了。']
+}
+export const validFarmID=id=>typeof id==='string'&&/^[1-9][0-9]{8}$/.test(id)
+const newFarmID=()=>String(100000000+Math.floor(Math.random()*900000000))
+export const farmName=text=>typeof text==='string'?(text.trim().replace(/\s+/g,' ')||'孢绒绒农场'):''
+export function rename(s,text){
+ const name=farmName(text)
+ if(!/^[\u3400-\u9fffA-Za-z0-9 ·_-]{1,12}$/.test(name))return false
+ s.name=name;s.named=true;return true
+}
+export const portrait=s=>pals.find(p=>p.id===s.avatar&&s.owned[p.id])||pet(s)
+export function chooseAvatar(s,id){
+ if(!s.owned[id]||!pals.some(p=>p.id===id))return false
+ s.avatar=id;return true
+}
+export const STAR_PRICE=1000
+export function exchangeStars(s,n){
+ if(!Number.isSafeInteger(n)||n<1||n>Math.floor(s.coin/STAR_PRICE)||s.star+n>1e10)return false
+ s.coin-=n*STAR_PRICE;s.star+=n;count(s,'starsBought',n);cashEntry(s,'金币兑换心星')
+ return true
 }
 export const pet=s=>pals.find(p=>p.id===s.active)||pals[0]
 export const bondLv=(s,id)=>Math.min(5,Math.floor((s.bond[id]||0)/6)+1)
@@ -185,7 +221,27 @@ export function roll(s,k){
 export const orderCoin=(s,o)=>Math.round(o.coin*(1+buff(s,'order')/100))
 
 function stage(tile,now=Date.now()){return !tile?-1:!tile.wet?0:now>=tile.end?2:now-tile.start>(tile.end-tile.start)*.32?1:0}
-const pageTiles=s=>s.fields.slice(s.page*18,s.page*18+18)
+const pageTiles=s=>s.fields.slice(s.page*PAGE_SIZE,(s.page+1)*PAGE_SIZE)
+// Field ids retain their crops, workers, rotation and levels. Only their screen slots move.
+const defaultOrder=Object.freeze([4,3,1,0,5,7,2,6,8])
+export const fieldOrder=(s,page=s.page)=>s.fieldLayouts?.[page]??defaultOrder
+function placeField(s,i,slot){
+ const order=fieldOrder(s).slice(),j=order.indexOf(slot)
+ order[j]=order[i];order[i]=slot
+ s.fieldLayouts[s.page]=order
+ return true
+}
+export function movePlot(s,page,i,from,slot){
+ if(page!==s.page||!Number.isInteger(i)||i<0||i>=pageTiles(s).length||fieldOrder(s)[i]!==from||
+    !Number.isInteger(slot)||slot<0||slot>=PAGE_SIZE||slot===from)return false
+ return placeField(s,i,slot)
+}
+export function reclaim(s,page,slot,expectedCount){
+ const next=s.fields.length%PAGE_SIZE
+ if(page!==s.page||page!==Math.floor(s.fields.length/PAGE_SIZE)||expectedCount!==s.fields.length||
+    fieldOrder(s).indexOf(slot)<next||!expand(s))return false
+ return placeField(s,next,slot)
+}
 const scale=(s,area=s.fields.length)=>.12+.88*(6/area)**.30
 function landPrice(s){
  const n=s.fields.length
@@ -194,7 +250,7 @@ function landPrice(s){
 function expand(s){
  const price=landPrice(s)
  if(s.coin<price)return false
- s.coin-=price;s.page=Math.floor(s.fields.length/18)
+ s.coin-=price;s.page=Math.floor(s.fields.length/PAGE_SIZE)
  s.fields.push(null);s.tiers.push(1);s.soil.push(null);count(s,'expand');return true
 }
 function upgradePrice(s,i){return [0,68,128,235,395][s.tiers[i]]}
@@ -274,7 +330,18 @@ function sow(s,i,id){
  if(!crops[id]||s.fields[i]!==null||s.lv<crops[id].level)return false
  let c=cost(s,id);if(c>s.coin){if(id===0&&!s.fields.some(Boolean))c=0;else return false}
  s.coin-=c;s.fields[i]={id,start:0,end:0,wet:false,paid:c,rotate:s.soil[i]!=null&&s.soil[i]!==id}
- count(s,'plant');count(s,'seedCost',c);return true
+ // An emergency seed is free on an empty, insolvent farm. Credit it only
+ // when harvested so discarding and replanting cannot farm task rewards.
+ if(c)count(s,'plant')
+ count(s,'seedCost',c);return true
+}
+// Discard without triggering harvest, rotation, wallet or daily rewards.
+// Stop just this plot's reservation, including shifts shared by several plots.
+export function uproot(s,i,expected,now=Date.now()){
+ if(!Number.isInteger(i)||i<0||i>=s.fields.length||!expected||s.fields[i]!==expected)return false
+ if(expected.wet)hasten(s,expected,'farm',Math.max(0,expected.end-now),now)
+ s.fields[i]=null
+ return true
 }
 function chance(s,a){
  return Math.min(85,s.up[3]*4+s.town[2]*3+(a.help??perk(s,'yield',duration(s,a.id)))+(a.rotate?12:0))
@@ -293,6 +360,7 @@ export function baskets(s){
 }
 function harvest(s,i,direct=s.coop){
  const a=s.fields[i];if(stage(a)!==2)return null
+ if(a.paid===0)count(s,'plant')
  const c=crops[a.id],{qty,profit}=forecast(s,a,s.tiers[i])
  const total=(s.carry[a.id]||0)+qty,n=Math.floor(total+1e-9)
  s.carry[a.id]=Math.max(0,total-n)
@@ -345,6 +413,25 @@ export function chances(s,key){
  const hidden=rare.length ? .01 : 0
  return {hidden,normal:common.length?(rare.length?Math.round(odds(pity)*100-1)/100:pity.miss>=89?1:Math.min(.99,(5+6*Math.max(0,pity.miss-72))/100)):0}
 }
+// The preview and the actual pull must use the same fallback and guarantee.
+function targetOf(s,pity,grade){
+ return grade.find(p=>p.id===pity.focus)||grade.find(p=>!s.owned[p.id])||grade[0]
+}
+export function wishInfo(s,key,candidate){
+ const {pity,all,common,rare}=poolInfo(s,key)
+ const saved=all.find(p=>p.id===pity.focus)
+ const target=all.find(p=>p.id===candidate)||saved||targetOf(s,pity,common)||targetOf(s,pity,rare)
+ if(!target)return null
+ const grade=target.rare?rare:common,flag=target.rare?'rareGuarantee':'guarantee'
+ const odds=chances(s,key),rate=target.rare?odds.hidden:odds.normal
+ const share=grade.length===1||pity[flag]?1:.5
+ return {target,manual:saved?.id===target.id,only:grade.length===1,share,rate:Math.round(rate*share*10000)/10000}
+}
+export function setWish(s,key,id){
+ const {def,all,pity}=poolInfo(s,key)
+ if(!def||id!==''&&!all.some(p=>p.id===id))return false
+ pity.focus=id;s.pool[key]=pity;s.boxSeries=key;return true
+}
 function draw(s,key){
  const {def,all,pity,rare,common}=poolInfo(s,key)
  if(!def||s.star<def.price||!all.length)return null
@@ -358,7 +445,7 @@ function draw(s,key){
   s.dust+=dust;return {dust,set:key}
  }
  const grade=secret?rare:common,flag=secret?'rareGuarantee':'guarantee'
- const target=grade.find(p=>p.id===pity.focus)||grade.find(p=>!s.owned[p.id])||grade[0]
+ const target=targetOf(s,pity,grade)
  const p=pity[flag]||grade.length===1||Math.random()<.5?target:pick(grade.filter(p=>p!==target))
  pity[flag]=p!==target;pity.miss=0
  const dupe=!!s.owned[p.id]
@@ -367,5 +454,27 @@ function draw(s,key){
  count(s,'hits');return {...p,dupe}
 }
 
+// Keep one small, display-only receipt per series, saved with the rewards.
+export function openBoxes(s,key,n){
+ const {def,all}=poolInfo(s,key)
+ if(!def||!all.length||![1,10].includes(n)||s.star<n*def.price)return false
+ const list=Array.from({length:n},()=>draw(s,key))
+ s.boxSeries=key
+ s.pool[key].receipt=list.map(u=>u.dust?{dust:u.dust}:{id:u.id,dupe:u.dupe})
+ return true
+}
+export function boxReceipt(s,key){
+ const {all,pity}=poolInfo(s,key),r=pity.receipt
+ if(!Array.isArray(r)||![1,10].includes(r.length))return []
+ const entries=[]
+ for(const u of r){
+  if([1,3,8].includes(u?.dust))entries.push({dust:u.dust})
+  else{
+   const p=all.find(x=>x.id===u?.id)
+   if(!p||!s.owned[p.id]||typeof u.dupe!=='boolean')return []
+   entries.push({...p,dupe:u.dupe})
+  }
+ }
+ return entries
+}
 export {draw,odds}
-

@@ -29,7 +29,7 @@ function check(){
   const date={...s,day:j+1}
   for(const c of m.crops){let d=m.time(date,c.id);assert(d>=900&&d<=3600)}
  }
- for(let j=6;j<10008;j++){let c=m.landPrice(s);assert(m.expand(s));assert(m.landPrice(s)>c);assert(m.pageTiles(s).length<=18)}
+ for(let j=6;j<10008;j++){let c=m.landPrice(s);assert(m.expand(s));assert(m.landPrice(s)>c);assert(m.pageTiles(s).length<=9)}
  assert.equal(reload(s).fields.length,10008)
  s=fresh()
  assert(m.assign(s,'market','mugi'));s.owned.tree=1;assert(m.assign(s,'market','tree'))

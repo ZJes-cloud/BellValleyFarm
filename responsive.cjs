@@ -3,20 +3,20 @@ const pw=require("playwright"),path=require('path'),fs=require('fs'),{pathToFile
 (async()=>{
 const b=await pw.chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true,args:['--enable-unsafe-swiftshader']});
 try{
-const p=await b.newPage({viewport:{width:390,height:844}});const errors=[];p.on('pageerror',e=>errors.push(e.message));
+const p=await b.newPage({viewport:{width:390,height:844},offline:true});const errors=[];p.on('pageerror',e=>errors.push(e.message));
 await p.goto(pathToFileURL(path.resolve('game.html')).href); await p.waitForSelector("body.on",{timeout:20000});
 
 await p.addStyleTag({content:'*{animation:none!important;transition:none!important}'})
 await p.waitForTimeout(420)
 await p.evaluate(()=>document.querySelector('.goFarm')?.click())
-await p.waitForTimeout(300)
+await p.locator('[data-a="net:title"]').click();await p.waitForTimeout(300)
 for(let [width,height] of [[320,568],[390,844],[768,1024],[844,390],[1024,768],[1366,768],[1024,600],[320,620],[768,768]]){
 await p.setViewportSize({width,height}); await p.waitForFunction(()=>document.querySelector('#fx').width===innerWidth)
 await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
 const data=await p.evaluate(()=>{
  const q=s=>[...document.querySelectorAll(s)],a=s=>document.querySelector(s)?.click(),click=n=>a('#hud [data-a="'+n+'"]')
  function hud(){
-  const coords={},hit=[],over=[],els=q('#targets .pin,#targets .tile,#hud button')
+  const coords={},hit=[],over=[],els=q('#targets .pin,#targets .tile,#targets .nb-spade,#hud button')
   for(let e of els) {
    let r=e.getBoundingClientRect(),x=r.left+r.width*.5,y=r.top+r.height*.5,m=document.elementFromPoint(x,y)?.closest('[data-a]')
    if(m!==e)hit.push(e.dataset.a+'--'+m?.dataset.a)

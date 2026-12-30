@@ -12,7 +12,7 @@ const {chromium}=require('playwright'),path=require('path'),{pathToFileURL}=requ
  await p.goto(pathToFileURL(path.resolve('game.html')).href)
  await p.waitForSelector('body.on',{timeout:30000})
  await p.locator('#arrival [data-pick="6"]').click()
- await p.locator('.goFarm').click()
+ await p.locator('.goFarm').click();await p.locator('[data-a="net:title"]').click()
  let s=await state()
  assert.deepEqual(s.owned,{honey:1})
  assert.deepEqual(Object.values(s.teams).flat(),[])
